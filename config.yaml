@@ -1,0 +1,132 @@
+
+project:
+  topic_code: "B3"
+  topic_title: "Ngưỡng phân kỳ của bước học"
+  group_code: "Nhom10
+  owners:
+    TV1: "TV1_NguyenQuocDat_24110137"  # Phụ trách: GD bước cố định & Armijo Backtracking, P1 Quadratic
+    TV2: "TV2_TranTanDat_24110141"  # Phụ trách: Heavy-ball Momentum, P2 Ridge, Benchmark chi phí
+    TV3: "TV3_HuynhTheKhai_24110179"  # Phụ trách: Nesterov (NAG), P3 Logistic, Phản ví dụ & Bảng quyết định
+    TV4: "TV4_NguyenDuyKhanh_24110183"  # Phụ trách: Adam, Runner/Config/Metrics, Tách sai số & Khoảng tin cậy
+
+paths:
+  data_dir: "data"
+  results_dir: "results"
+  figures_dir: "results/figures"
+  main_csv: "results/ket_qua.csv"
+  report_dir: "report"
+
+seeds:
+  data_generation: 2026
+  initialization: [11, 22, 33, 44, 55]   # Tối thiểu 5 hạt giống độc lập (Mục 2.2.5)
+  step_tuning: 101                       # Hạt giống tách riêng khi chọn bước tương đương
+  benchmark: 202                         # Hạt giống cho đo độ phức tạp thời gian/bộ nhớ
+  ci_coverage_sim: 303                   # Hạt giống cho mô phỏng kiểm tra độ bao phủ CI (T3)
+
+runtime:
+  dtype: "float64"
+  comparison_dtypes: ["float32", "float64"]
+  blas_threads: 1                        # Cố định số luồng BLAS để so thời gian công bằng
+  warmup_runs: 1
+  timing_repeats: 3
+
+stopping:
+  # Tiêu chuẩn dừng dùng chung cho mọi thuật toán (Mục 2.2.3 & Bài 6 tr. 14):
+  # ||grad f(x_k)||_2 <= absolute_tolerance + relative_tolerance * ||grad f(x_0)||_2
+  absolute_tolerance: 1.0e-10
+  relative_tolerance: 1.0e-6
+  max_iterations: 2000
+  boundary_max_iterations: 4000          # Dùng khi phân giải sát biên ổn định theo giao thức
+  divergence_factor: 1.0e6               # Ngưỡng nhận diện phân kỳ: E_k > 10^6 * max(1, E_0)
+  regression_window: 50                  # Cửa sổ hồi quy log sai số phân loại xu hướng co/dao động
+  slope_tolerance: 1.0e-4
+
+problems:
+  quadratic:                             # P1 — TV1 chủ trì: f(x) = 0.5 * (x - x*)^T A (x - x*)
+    dim: 20
+    default_L: 10.0
+    kappas: [1.0, 10.0, 100.0, 1000.0]
+    fixed_kappa_for_L_sweep: 10.0
+    L_sweep: [1.0, 10.0, 100.0, 1000.0]
+    rotations: ["diagonal", "orthogonal"]
+    dominant_mode_init_weight: 0.2       # Đảm bảo x_0 có thành phần dọc hướng riêng lambda_max
+
+  ridge:                                 # P2 — TV2 chủ trì: f(w) = (1/2m)||Xw - y||_2^2 + (lambda/2)||w||_2^2
+    n_samples: 300
+    dim: 20
+    reg_lambda: 0.01
+    feature_scales: [1.0, 10.0, 100.0]
+    correlations: [0.0, 0.9, 0.99]
+    noise_std: 0.1
+
+  logistic:                              # P3 — TV3 chủ trì: f(w) = (1/m) sum [log(1+e^z_i) - y_i z_i] + (lambda/2)||w||_2^2
+    n_samples: 300
+    dim: 20
+    reg_lambda: 0.01
+    feature_scales: [1.0, 10.0, 100.0]
+    correlations: [0.0, 0.9, 0.99]
+    ref_solver: "L-BFGS-B"
+    ref_gtol: 1.0e-13
+    ref_maxiter: 5000
+
+optimizers:
+  gd:
+    owner_key: "TV1"
+    alpha_L_grid: [0.1, 0.5, 1.0, 1.5, 1.9, 1.99, 2.0, 2.01, 2.1, 3.0]
+
+  backtracking:
+    owner_key: "TV1"
+    alpha0_L_grid: [0.1, 1.0, 2.0, 10.0, 100.0]
+    armijo_c: 1.0e-4
+    shrink_factor: 0.5
+    max_backtracks: 60
+
+  momentum:                              # Heavy-ball: x_{k+1} = x_k - alpha * grad(x_k) + beta * (x_k - x_{k-1})
+    owner_key: "TV2"
+    default_beta: 0.9
+    beta_grid: [0.0, 0.3, 0.6, 0.8, 0.9, 0.95, 0.99]
+    heatmap_alpha_L_min: 0.1
+    heatmap_alpha_L_max: 4.2
+    heatmap_alpha_L_points: 25           # Giữ gọn cho run_all.py < 15 phút CPU; tăng ở run_extended.py nếu cần
+    heatmap_betas: [0.0, 0.2, 0.4, 0.6, 0.75, 0.85, 0.9, 0.95]
+    heatmap_kappas: [10.0, 100.0]
+
+  nesterov:                              # NAG cố định: y_k = x_k + beta*(x_k - x_{k-1}); x_{k+1} = y_k - alpha*grad(y_k)
+    owner_key: "TV3"
+    default_beta: 0.9
+    heatmap_alpha_L_min: 0.1
+    heatmap_alpha_L_max: 2.2
+    heatmap_alpha_L_points: 22
+    heatmap_betas: [0.0, 0.2, 0.4, 0.6, 0.75, 0.85, 0.9, 0.95]
+    heatmap_kappas: [10.0, 100.0]
+
+  adam:                                  # Đại diện nhóm bước học thích nghi theo tọa độ (Bài 7 tr. 23)
+    owner_key: "TV4"
+    beta1: 0.9
+    beta2: 0.999
+    epsilon: 1.0e-8
+    lr_grid: [1.0e-5, 1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1, 1.0]
+    epsilon_grid: [1.0e-12, 1.0e-8, 1.0e-4, 1.0e-2]
+
+experiments:
+  counterexample_e10:                    # Thí nghiệm nghịch bắt buộc (Mục 1.3 & T2) — TV3 chủ trì
+    eigenvalues: [1.0, 10.0]             # f(x) = 0.5 * (x_1^2 + 10 * x_2^2), L = 10
+    beta: 0.9
+    alpha: 0.16                          # Biên: GD = 0.2, HB = 0.38, NAG = 3.8/28 ≈ 0.135714
+    x0: [1.0, 1.0]
+    steps: 200
+
+  complexity_benchmark:                  # T4: ít nhất 4 kích cỡ dữ liệu, hồi quy log-log — TV2 chủ trì
+    sizes_m_d:
+      - [256, 16]
+      - [512, 32]
+      - [1024, 64]
+      - [2048, 128]
+    extended_sizes_m_d:
+      - [4096, 256]
+    fixed_iterations: 300
+
+  uncertainty:                           # T3: khoảng tin cậy & mô phỏng kiểm tra độ bao phủ — TV4 chủ trì
+    confidence_level: 0.95
+    bootstrap_resamples: 2000
+    coverage_trials: 500

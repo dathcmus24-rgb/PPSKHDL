@@ -1,0 +1,8 @@
+# Mỗi gói kèm phiên bản cụ thể theo yêu cầu Mục 4 & Mục 5.6 của Mô tả đồ án.
+# Lưu ý TV4: Khi chốt môi trường ảo thống nhất của nhóm, cập nhật lại đúng phiên bản
+# đã kiểm chứng trên máy sạch trước khi nộp.
+numpy==2.5.1
+scipy==1.18.1
+matplotlib==3.11.2
+PyYAML==6.0.2
+pytest==8.3.4

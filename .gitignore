@@ -1,0 +1,47 @@
+# =====================================================================
+# .gitignore — Đồ án cuối kỳ Phương pháp số cho KHDL (Đề tài B3 - Nhóm 4)
+# Lưu ý Mục 3.1 & Mục 8: Không nộp môi trường ảo và thư mục đệm của Python
+# =====================================================================
+
+# Môi trường ảo
+.venv/
+venv/
+env/
+ENV/
+conda-env/
+
+# Thư mục đệm của Python & pytest
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Notebook checkpoints (nếu nhóm tạo notebook xem/trình bày ngoài src/)
+.ipynb_checkpoints/
+
+# Tệp hệ điều hành & IDE
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Tệp biên dịch phụ của LaTeX trong report/
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/*.synctex.gz
+report/*.toc
+
+# Tệp nén đóng gói nộp bài
+*.zip
