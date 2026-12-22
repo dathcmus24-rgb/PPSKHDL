@@ -2,7 +2,7 @@
 project:
   topic_code: "B3"
   topic_title: "Ngưỡng phân kỳ của bước học"
-  group_code: "Nhom10
+  group_code: "Nhom10"
   owners:
     TV1: "TV1_NguyenQuocDat_24110137"  # Phụ trách: GD bước cố định & Armijo Backtracking, P1 Quadratic
     TV2: "TV2_TranTanDat_24110141"  # Phụ trách: Heavy-ball Momentum, P2 Ridge, Benchmark chi phí
