@@ -39,5 +39,78 @@
 - **Về thí nghiệm nghịch E10:** `[TV3 ghi dự đoán cụ thể cho f(x)=0.5(x_1^2+10x_2^2), alpha=0.16, beta=0.9: trạng thái và tốc độ bùng nổ/co của từng thuật toán]`
 
 ### 2.4. Phần dự đoán của TV4 — Adam, Sai số số học & Bất định thống kê
-- **Về độ nhạy bước học và $\varepsilon$ của Adam (E12–E14):** `[TV4 ghi dự đoán hành vi không đơn điệu của Adam khi quét alpha rộng, ảnh hưởng của epsilon và ma trận xoay Q]`
-- **Về tách nguồn sai số & khoảng tin cậy với $n = 5$ seed (T3):** `[TV4 ghi dự đoán nguồn sai số nào chiếm ưu thế ở float32 vs float64, và giới hạn độ rộng / độ bao phủ của khoảng tin cậy khi chỉ có 5 seed hoặc khi phân phối sai số bị lệch phải]`
+
+#### H1. Độ nhạy bước học của Adam (E12)
+
+Dự đoán các mức bước học rất nhỏ, đặc biệt 1e-5,
+có thể khiến Adam chưa hội tụ trong ngân sách
+2000 vòng lặp.
+
+Các bước học trung bình có thể đạt sai số nhỏ hơn,
+nhưng việc tăng bước học không bảo đảm cải thiện
+tốc độ hội tụ một cách đơn điệu.
+
+Kiểm chứng bằng sai số cuối, số vòng lặp,
+thời gian và tỷ lệ hội tụ.
+
+#### H2. Ảnh hưởng của epsilon (E13)
+
+Khi moment bậc hai nhỏ, epsilon lớn làm giảm
+độ lớn bước cập nhật tại cùng trạng thái moment.
+
+Dự đoán ảnh hưởng của epsilon rõ hơn khi
+thuật toán tiến gần nghiệm.
+
+Epsilon lớn có thể giảm dao động trong một số
+trường hợp nhưng cũng có thể làm chậm hội tụ.
+
+#### H3. Ảnh hưởng của hệ tọa độ (E14)
+
+Dự đoán Adam có thể hiệu quả hơn trên Hessian
+đường chéo có chênh lệch độ cong lớn so với
+Hessian xoay trực giao có cùng phổ trị riêng.
+
+Thực hiện phép xoay tương ứng đối với nghiệm
+và điểm khởi tạo để bảo đảm so sánh công bằng.
+
+Đánh giá sai số, số vòng lặp và tỷ lệ thành công.
+
+#### H4. Đối chứng bước học thích nghi (E15)
+
+Dự đoán Adam có thể ít nhạy với bước học hơn
+các phương pháp bước cố định trên bài toán
+có chênh lệch thang đo lớn dọc tọa độ.
+
+Tuy nhiên, GD, Heavy-ball, Nesterov hoặc
+Backtracking có thể hiệu quả hơn khi được
+chọn tham số phù hợp, đặc biệt trên bài toán
+cần độ chính xác cao hoặc có tương quan chéo.
+
+Sử dụng cùng dữ liệu, điểm khởi tạo,
+tiêu chuẩn dừng và ngân sách chọn tham số.
+
+#### H5. Nguồn sai số
+
+Khi dung sai đủ chặt, float32 có thể xuất hiện
+giới hạn độ chính xác sớm hơn float64.
+
+Khi dung sai còn lớn, sai số tối ưu có thể
+chiếm ưu thế so với sai số làm tròn.
+
+Kiểm chứng bằng thay đổi dung sai và kiểu
+dữ liệu trên cùng cấu hình thực nghiệm.
+
+#### H6. Định lượng bất định
+
+Với 5 seed, khoảng tin cậy có thể còn rộng
+do cỡ mẫu nhỏ.
+
+Dự đoán khoảng tin cậy Student hoạt động tốt
+hơn trên mẫu gần chuẩn so với mẫu lệch mạnh
+hoặc có ngoại lai ở cỡ mẫu nhỏ.
+
+Kiểm chứng bằng mô phỏng độ bao phủ trên
+phân phối có tham số thật đã biết.
+
+Báo cáo số lượt hội tụ, số lượt thất bại,
+khoảng tin cậy và các hạn chế thống kê.
