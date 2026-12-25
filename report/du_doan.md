@@ -1,11 +1,11 @@
-# Dự đoán trước thực nghiệm — Đề tài B3 (Nhóm 4)
+# Dự đoán trước thực nghiệm — Đề tài B3 (Nhóm 10)
 
 > **QUY ĐỊNH BẮT BUỘC (Mục 1.3 Bước 2, Mục 6.7.4 & Mục 7):**
 > - Tệp này phải được hoàn thành và chốt ở **Tuần 8**, **TRƯỚC KHI** chạy thu thập số liệu thực nghiệm chính.
 > - Sau mốc nộp Tuần 8, **TUYỆT ĐỐI KHÔNG SỬA LẠI** nội dung tệp này. Mọi dự đoán sai sẽ được đối chiếu trung thực tại **Mục 8 của Báo cáo cuối kỳ** (*Hạn chế, dự đoán sai và điều sẽ làm khác* — tiêu chí **T2 Xuất sắc**).
 
 - **Mã đề tài:** `B3` — Ngưỡng phân kỳ của bước học
-- **Mã nhóm:** `Nhom4`
+- **Mã nhóm:** `Nhom10`
 - **Ngày khóa dự đoán:** `[Điền ngày/tháng/2026 trước khi chạy thực nghiệm]`
 
 ---
@@ -30,9 +30,31 @@
 - **Về chi phí Armijo Backtracking (E3):** `[TV1 ghi dự đoán về số lần gọi hàm f tăng thêm mỗi vòng khi alpha_0 * L rất lớn]`
 
 ### 2.2. Phần dự đoán của TV2 — Heavy-ball Momentum
-- **Về biên ổn định $\alpha L < 2(1+\beta)$:** `[TV2 ghi dự đoán hình dạng bản đồ miền ổn định trên mặt phẳng (alpha*L, beta) ở các mức kappa khác nhau]`
-- **Về nghịch lý giữa độ rộng miền ổn định và tốc độ hội tụ:** `[TV2 ghi dự đoán: khi beta -> 1 và alpha sát 2(1+beta)/L, bán kính phổ tiệm cận 1 khiến thuật toán tuy không bùng nổ nhưng hội tụ cực chậm như thế nào]`
-- **Về độ phức tạp thực nghiệm (T4):** `[TV2 ghi dự đoán bậc lý thuyết O(md) và lý do độ dốc log-log đo được có thể nhỏ hơn 1 ở kích thước nhỏ]`
+
+#### H2.1. Biên ổn định lý thuyết trên mặt phẳng $(\alpha L, \beta)$ (E4, E5)
+- Dự đoán trên `P1 Quadratic` và `P2 Ridge`, ranh giới giữa vùng ổn định (`converged`/`contracting`) và vùng phân kỳ bám theo đường thẳng lý thuyết $\alpha L = 2(1 + \beta)$. Với lưới quét `heatmap_alpha_L_points = 25` trên $[0.1, 4.2]$, nửa bước lưới là $\frac{\Delta(\alpha L)}{2} = \frac{4.2 - 0.1}{2(25 - 1)} \approx 0.08542$: nếu biên thực nằm giữa hai điểm lưới kề nhau đã phân loại rõ, sai lệch tuyệt đối không vượt quá giá trị này. Tuy nhiên, nếu ngân sách hữu hạn ($K_{\max} = 2000$ hoặc `boundary_max_iterations = 4000`) tạo ra dải `unresolved`/`oscillating` quanh biên, khoảng bất định thực nghiệm có thể rộng hơn một bước lưới và sẽ được ghi nhận tường minh.
+- Dự đoán vị trí **đường biên phân kỳ** trên mặt phẳng $(\alpha L, \beta)$ gần như bất biến giữa $\kappa = 10$ và $\kappa = 100$ (do biên lý thuyết chỉ phụ thuộc $\lambda_{\max} = L$). Ngược lại, khi $\kappa$ tăng từ $10$ lên $100$ với cùng ngân sách $K_{\max} = 2000$, vùng **đạt hẳn dung sai `converged`** bên trong miền ổn định sẽ thu hẹp rõ rệt (đặc biệt ở góc $\alpha L$ và $\beta$ nhỏ, nơi mode phẳng $\mu = L/\kappa$ co chậm).
+- **Cách kiểm chứng:** đối chiếu `results/hb_thresholds.csv` (khoảng $[\alpha_-, \alpha_+]$, trung điểm, sai số tương đối, nửa độ rộng lưới) và tỷ lệ trạng thái qua 5 seed trong `results/hb_stability.csv` / `main_stability_result.png`.
+
+#### H2.2. Nghịch lý độ rộng miền ổn định vs tốc độ hội tụ (E6, E7)
+- Dự đoán trong vùng $2 < \alpha L < 2(1 + \beta)$ (chẳng hạn $\beta = 0.9$, $\alpha L \in [2.4, 3.4]$), GD bước cố định phân kỳ rõ rệt trong khi Heavy-ball vẫn ổn định (không bùng nổ).
+- Ngược lại, dự đoán tồn tại hai vùng mà Heavy-ball **ổn định nhưng hội tụ chậm hơn GD tại $\alpha = 1/L$** (đo bằng số vòng lặp để đạt cùng tiêu chuẩn dừng lớn hơn, hoặc tại cùng ngân sách $K_{\max}$ thì sai số nghiệm $\|x_K - x^\star\|_2$ và chuẩn gradient $\|\nabla f(x_K)\|_2$ lớn hơn): (i) dải sát biên trên $(1 + \sqrt{\beta})^2 < \alpha L < 2(1 + \beta)$, tại đó $\Delta(L) > 0$ và khi $\alpha L$ tiến đến biên ổn định từ phía dưới, một nghiệm thực âm tiến đến $-1$, làm bán kính phổ tiến đến $1$ và (ii) bài toán điều kiện tốt ($\kappa \le 10$) khi chọn $\beta \ge 0.95$ (do sàn nghiệm phức $\rho_{\text{HB}} \ge \sqrt{\beta} \approx 0.975$).
+- **Cách kiểm chứng:** so sánh số vòng lặp, sai số cuối, chuẩn gradient và trạng thái theo cùng cấu hình/seed giữa Heavy-ball và GD trong `results/hb_convergence.csv` và `results/figures/hb_vs_gd.png`.
+
+#### H2.3. Giới hạn phi tuyến trên `P3 Logistic` (E7)
+- Trên `P3 Logistic`, $L_{\text{global}} = \lambda_{\max}(X^\top X)/(4m) + \lambda$ thực sự đạt được tại $w = 0$, nhưng có thể lớn hơn đáng kể độ cong cục bộ tại nghiệm $L_{\text{local}} = \lambda_{\max}(H(w^\star))$. Vì điều kiện $0 < \alpha < 2(1+\beta)/L_{\text{global}}$ không phải điều kiện cần và đủ cho hội tụ toàn cục của hàm phi tuyến, dự đoán dưới dạng **giả thuyết thực nghiệm** (không phải định lý bậc hai) là: khi quỹ đạo rời vùng $z_i \approx 0$ và $L_{\text{local}} < L_{\text{global}}$, ngưỡng ổn định quan sát được có thể dịch rộng hơn $2(1 + \beta)/L_{\text{global}}$; tuy vậy không loại trừ dao động hoặc mất ổn định phi tuyến phụ thuộc điểm khởi tạo $x_0$.
+- **Cách kiểm chứng:** đối chiếu trạng thái thực nghiệm trên P3 theo $(\alpha L_{\text{global}}, \beta)$ với mốc $2(1+\beta)/L_{\text{global}}$ và đo song song $L_{\text{global}}$, $L_{\text{local}} = \lambda_{\max}(H(w_{\text{ref}}))$.
+
+#### H2.4. Ảnh hưởng của tương quan $\rho$ và chênh lệch thang đo trên `P2 Ridge` (E4, E6)
+- Dự đoán khi tăng mức tương quan Toeplitz $\rho$ ($0 \to 0.9 \to 0.99$) hoặc tỷ lệ chênh lệch thang đo ($1 \to 10 \to 100$) trên `P2 Ridge`, số điều kiện thực tế $\kappa = L/\mu$ sẽ tăng mạnh.
+- Do quy luật $O(\sqrt{\kappa})$ của Heavy-ball chỉ áp dụng khi chọn $(\alpha, \beta)$ phù hợp theo $(\mu, L)$ (cố định $\beta = 0.9$ cho mọi $\kappa$ không tự động bảo đảm tốc độ $O(\sqrt{\kappa})$), dự đoán khi đối chiếu cả chế độ tham số cố định ($\beta = 0.9$) lẫn chế độ tham số điều chỉnh theo $\kappa$ (Polyak), mức tăng số vòng lặp của Heavy-ball với tham số điều chỉnh sẽ chậm hơn rõ rệt so với GD tối ưu $O(\kappa)$.
+- **Cách kiểm chứng:** đo $(L, \mu, \kappa)$ thực tế của từng cấu hình Ridge và so số vòng lặp / thời gian thực giữa Heavy-ball và GD trên 5 seed ghép cặp.
+
+#### H2.5. Độ phức tạp thời gian và bộ nhớ thực nghiệm (`T4`)
+- Với giao thức đo `fixed_iterations = 300`, `blas_threads = 1`, `warmup_runs = 1`, `timing_repeats = 3` trên `P2 Ridge` qua 4 kích cỡ `(256, 16)`, `(512, 32)`, `(1024, 64)`, `(2048, 128)`, thời gian chạy lý thuyết là $T(m, d) = O(K \cdot md)$. **Quy ước trục hoành `log-log` là $\log(N)$ với $N = md$**, nên độ dốc lý thuyết là **$1.0$** *(lưu ý: nếu vẽ theo $\log(d)$ với tỷ lệ $m = 16d$ thì độ dốc lý thuyết tương đương là $2.0$)*.
+- Dự đoán độ dốc thực nghiệm đo được theo $\log(md)$ nằm trong khoảng **$0.6\text{–}0.9$** (nhỏ hơn $1.0$) do chi phí cố định của vòng lặp Python, kiểm tra dừng và ghi log chiếm tỷ trọng lớn ở kích cỡ nhỏ. Dự đoán thời gian mỗi vòng lặp của Heavy-ball xấp xỉ GD (chênh lệch $< 10\%$).
+- Khi phân tích bộ nhớ đỉnh (`tracemalloc`), tách rõ bốn thành phần: dữ liệu $O(md)$, trạng thái thuật toán $O(d)$ (Heavy-ball chỉ thêm 1 vectơ $x_{k-1}$ so với GD), bộ nhớ tạm phục vụ tính gradient $O(m)$ (chẳng hạn vectơ phần dư $r = Xw - y \in \mathbb{R}^m$) và lịch sử quỹ đạo.
+- **Cách kiểm chứng:** ước lượng độ dốc hồi quy `log-log` theo $\log(md)$ kèm $R^2$ trên `results/complexity.csv` và `results/figures/complexity_loglog.png`.
 
 ### 2.3. Phần dự đoán của TV3 — Nesterov Accelerated Gradient (NAG)
 - **Về biên ổn định thu hẹp $\alpha L < \frac{2(1+\beta)}{1+2\beta}$:** `[TV3 ghi dự đoán sự đối lập giữa miền ổn định của NAG và Heavy-ball khi beta tăng từ 0 lên 0.99]`
