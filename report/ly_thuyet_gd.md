@@ -1,9 +1,8 @@
-# Cơ sở lý thuyết — Gradient Descent, Dò lùi Armijo & Sự thật đối chứng
+# Cơ sở lý thuyết — Gradient Descent, dò lùi Armijo và xây dựng đối chứng
 
 - **Phụ trách:** TV1 — Nguyễn Quốc Đạt (24110137).
 - **Đề tài:** B3 — Ngưỡng phân kỳ của bước học.
-- **Tài liệu chính:** Bài 4 — Bình phương tối tiểu; Bài 6 — Tối ưu số 1; Bài thực hành 7 — Hạ gradient Logistic.
-- **Tài liệu bổ sung:** Nesterov (2018); Nocedal & Wright (2006).
+- **Tài liệu chính:** Bài 6 — Tối ưu số (1), Bài 7 — Tối ưu số (2), Bài thực hành 7 — Hạ gradient cho hồi quy logistic.
 
 ## 1. Hạ Gradient bước cố định (Gradient Descent)
 
@@ -149,6 +148,44 @@ Ngưỡng phân kỳ lý thuyết là $2/L = 0.2$. Xuất phát từ $x_0 = (1, 
 
 Ví dụ này được dùng làm ca kiểm thử đơn vị trong `tests/test_gd.py`.
 
+### 1.6. Xây dựng nghiệm đối chứng cho hàm bậc hai
+
+Xuất phát từ hàm bậc hai trong Bài 6 (trang 9 và 17),
+nhóm thực hiện phép dịch tâm để chủ động xác định
+nghiệm tối ưu của bài toán:
+
+$$
+f(x) = \frac{1}{2}(x - x_{\mathrm{ref}})^T
+A(x - x_{\mathrm{ref}}).
+$$
+
+Trong đó, $A$ là ma trận đối xứng xác định dương
+và $x_{\mathrm{ref}}$ là nghiệm được đặt trước.
+
+Tại nghiệm đối chứng, ta có:
+
+$$
+f(x_{\mathrm{ref}}) = 0,
+\qquad
+\nabla f(x_{\mathrm{ref}}) = 0.
+$$
+
+Để kiểm tra tính nhất quán của nghiệm đối chứng,
+đặt $b = Ax_{\mathrm{ref}}$ và giải hệ phương trình
+$Ax = b$ bằng `np.linalg.solve`.
+
+Sai số nghiệm của thuật toán tại vòng lặp $k$
+được xác định bởi:
+
+$$
+E_k = \|x_k - x_{\mathrm{ref}}\|_2.
+$$
+
+Nghiệm đối chứng này được sử dụng để đánh giá
+độ chính xác và khả năng hội tụ của Gradient
+Descent bước cố định và Gradient Descent kết hợp
+dò lùi Armijo.
+
 ## 2. Gradient Descent kết hợp dò lùi Armijo (Backtracking Line Search)
 
 ### 2.1. Ý tưởng và điều kiện giảm đủ Armijo
@@ -239,137 +276,14 @@ Xuất phát tại $x_0 = (0, 0)$, ta có $f(x_0) = 5$, gradient $g_0 = (-2, -8)
 
 Thuật toán dừng dò lùi sau đúng $m_0 = 2$ lần co bước, nhận $\alpha_0 = 0.25$ và cập nhật $x_1 = (0.5, 2)$. Ví dụ tính tay này được kiểm tra tự động trong `tests/test_backtracking.py`.
 
-## 3. Xây dựng sự thật đối chứng cho ba họ bài toán
+## 3. Tài liệu tham khảo
 
-### 3.1. Bài toán P1 — Hàm bậc hai SPD
-
-Hàm mục tiêu được đặt ở dạng dịch tâm quanh nghiệm biết trước $x_{\mathrm{ref}}$:
-
-$$
-f(x) = \frac{1}{2} (x - x_{\mathrm{ref}})^T A (x - x_{\mathrm{ref}}),
-\qquad
-A = Q \Lambda Q^T.
-$$
-
-Viết theo dạng này giúp giá trị cực tiểu đúng bằng $f(x_{\mathrm{ref}}) = 0$, đồng thời tránh mất chữ số có nghĩa khi trừ hai số lớn gần bằng nhau $\frac{1}{2} x^T A x$ và $b^T x$ lúc $x$ tiến sát về nghiệm.
-
-Các trị riêng trong $\Lambda = \mathrm{diag}(\lambda_1, \dots, \lambda_d)$ được rải đều trên thang log từ $\mu = L/\kappa$ đến $L$. Ma trận trực giao $Q$ được tạo cố định từ phân rã Householder QR có chuẩn hóa dấu trên đường chéo của $R$.
-
-Để kiểm tra chéo, nghiệm đặt trước $x_{\mathrm{ref}}$ được so sánh lại với nghiệm giải hệ tuyến tính $A x = b$ (với $b = A x_{\mathrm{ref}}$) bằng phép khử Gauss trong `np.linalg.solve`, không tính ma trận nghịch đảo $A^{-1}$ trực tiếp.
-
-### 3.2. Bài toán P2 — Hồi quy Ridge (Chính quy hóa Tikhonov)
-
-Xét hàm mục tiêu hồi quy Ridge với $m$ mẫu, $d$ đặc trưng và hệ số phạt $\lambda > 0$:
-
-$$
-f(w) = \frac{1}{2m} \|X w - y\|_2^2 + \frac{\lambda}{2} \|w\|_2^2.
-$$
-
-Gradient và ma trận Hessian hằng số của bài toán là:
-
-$$
-\nabla f(w) = \frac{1}{m} X^T (X w - y) + \lambda w,
-\qquad
-H = \frac{1}{m} X^T X + \lambda I_d.
-$$
-
-Nếu lập trực tiếp hệ phương trình chuẩn qua tích $X^T X$, số điều kiện bị bình phương lên thành $\kappa(X^T X) = \kappa(X)^2$, dễ làm kém chính xác nghiệm tham chiếu khi các cột dữ liệu tương quan mạnh.
-
-Vì vậy, ta chuyển bài toán về hệ bình phương tối tiểu tuyến tính mở rộng:
-
-$$
-\min_{w \in \mathbb{R}^d} \frac{1}{2} \|A_{\mathrm{aug}} w - b_{\mathrm{aug}}\|_2^2,
-$$
-
-trong đó:
-
-$$
-A_{\mathrm{aug}} =
-\begin{bmatrix}
-X / \sqrt{m} \\
-\sqrt{\lambda} I_d
-\end{bmatrix},
-\qquad
-b_{\mathrm{aug}} =
-\begin{bmatrix}
-y / \sqrt{m} \\
-0_d
-\end{bmatrix}.
-$$
-
-Hệ mở rộng này được giải bằng phân rã SVD (`np.linalg.lstsq`), sau đó đối chiếu thêm với nghiệm từ phân rã Householder QR (`np.linalg.qr`) và hệ Gram chính quy hóa.
-
-Hai hằng số $L$ và $\mu$ cũng được tính thẳng từ giá trị kỳ dị lớn nhất $\sigma_{\max}(X)$ và nhỏ nhất $\sigma_{\min}(X)$ của ma trận $X$:
-
-$$
-L = \frac{\sigma_{\max}^2(X)}{m} + \lambda,
-\qquad
-\mu = \frac{\sigma_{\min}^2(X)}{m} + \lambda.
-$$
-
-### 3.3. Bài toán P3 — Hồi quy Logistic chính quy hóa L2
-
-Với nhãn nhị phân $y_i \in \{0, 1\}$, đặt $z = X w$ và hàm sigmoid $\sigma(z_i) = 1 / (1 + e^{-z_i})$. Hàm mất mát trung bình có phạt $L_2$ là:
-
-$$
-f(w) = \frac{1}{m} \sum_{i=1}^m \left[\ln(1 + e^{z_i}) - y_i z_i\right] + \frac{\lambda}{2} \|w\|_2^2.
-$$
-
-Để không bị tràn số `float64` khi $|z_i|$ lớn, biểu thức $\ln(1 + e^{z_i})$ được tính qua `np.logaddexp(0.0, z)`, còn hàm $\sigma(z_i)$ được tách làm hai nhánh theo dấu của $z_i$:
-
-- Khi $z_i \ge 0$: tính $1 / (1 + e^{-z_i})$ vì $e^{-z_i} \le 1$.
-- Khi $z_i < 0$: tính $e^{z_i} / (1 + e^{z_i})$ vì $e^{z_i} < 1$.
-
-Gradient và ma trận Hessian tại điểm $w$ có dạng:
-
-$$
-\nabla f(w) = \frac{1}{m} X^T (\sigma(X w) - y) + \lambda w,
-$$
-
-$$
-H(w) = \frac{1}{m} X^T D(w) X + \lambda I_d,
-$$
-
-trong đó $D(w) = \mathrm{diag}(p_1(1 - p_1), \dots, p_m(1 - p_m))$ với $p_i = \sigma(z_i)$.
-
-Do $0 < p_i(1 - p_i) \le 1/4$ với mọi $z_i \in \mathbb{R}$ và chỉ đạt $1/4$ tại $z_i = 0$ (ứng với $w = 0$), bài toán có hai mốc độ cong cần phân biệt:
-
-1. Chặn trên Lipschitz toàn cục trên toàn không gian:
-
-$$
-L_{\mathrm{global}} = \frac{1}{4m} \lambda_{\max}(X^T X) + \lambda.
-$$
-
-2. Độ cong cục bộ ngay tại nghiệm cực tiểu:
-
-$$
-L_{\mathrm{local}} = \lambda_{\max}(H(w_{\mathrm{ref}})) \le L_{\mathrm{global}}.
-$$
-
-Khi nghiệm khác $0$, các xác suất dự đoán không còn nằm tại $0.5$ nên $p_i(1 - p_i) < 1/4$, kéo theo $L_{\mathrm{local}} < L_{\mathrm{global}}$. Nhờ đó, ngưỡng bước học thực tế vẫn giữ được ổn định quanh nghiệm sẽ rộng hơn mốc bảo toàn $2 / L_{\mathrm{global}}$ (được kiểm tra ở thí nghiệm E2 và E11c).
-
-Vì bài toán Logistic không có công thức nghiệm đóng, nghiệm đối chứng $w_{\mathrm{ref}}$ được giải bằng `L-BFGS-B` với dung sai chặt, rồi tinh chỉnh thêm bằng vài bước Newton giải hệ Hessian chính xác:
-
-$$
-H(w_t) \Delta w_t = \nabla f(w_t),
-\qquad
-w_{t+1} = w_t - \Delta w_t.
-$$
-
-Do $H(w) \succeq \lambda I_d$ với mọi $w \in \mathbb{R}^d$, hàm mục tiêu là $\lambda$-lồi mạnh nên khoảng cách từ $w_{\mathrm{ref}}$ tới nghiệm thật được chặn trên trực tiếp qua chuẩn gradient còn lại:
-
-$$
-\|w_{\mathrm{ref}} - w_{\mathrm{opt}}\|_2 \le \frac{\|\nabla f(w_{\mathrm{ref}})\|_2}{\lambda}.
-$$
-
-## 4. Tài liệu tham khảo
-
-1. Hà Minh Tuấn. Bài 4 — Bình phương tối tiểu.
-   HCMUS, 2026, trang 14, 35, 41, 45 và 51.
-2. Hà Minh Tuấn. Bài 6 — Tối ưu số 1.
-   HCMUS, 2026, Thuật toán Hạ Gradient và Dò đường lùi Armijo.
+1. Hà Minh Tuấn. Bài 6 — *Tối ưu số (1): Hạ gradient và phương pháp bậc hai*
+   HCMUS, 2026, trang 9-11, 16-18, 19-21 và trang 22
+2. Hà Minh Tuấn. Bài 7 — *Tối ưu số (2): Bài toán cỡ lớn và bài toán không trơn*.
+   HCMUS, 2026, trang 9
 3. Hà Minh Tuấn. Bài thực hành 7 — Hạ gradient cho Hồi quy Logistic.
-   HCMUS, 2026, trang 5–12.
+   HCMUS, 2026, trang 5–6.
 4. Các tài liệu liên quan trong references.bib.
 
 Nội dung trên là cơ sở lý thuyết và thiết kế
