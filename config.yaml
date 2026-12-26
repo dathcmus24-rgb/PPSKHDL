@@ -126,6 +126,32 @@ experiments:
       - [4096, 256]
     fixed_iterations: 300
 
+  adam_sensitivity:
+    quadratic_kappa: 100.0
+    quadratic_rotation: "diagonal"
+    ridge_feature_scale: 100.0
+    ridge_correlation: 0.0
+    logistic_feature_scale: 100.0
+    logistic_correlation: 0.0
+    representative_alpha: 1.0e-2
+
+  adam_comparison:
+    tuning_iterations: 200
+    evaluation_budget: 1000
+    alpha_L_grid: [0.01, 0.1, 0.25, 0.5, 1.0, 1.3]
+
+  precision:
+    alpha: 0.1
+    relative_tolerances: [1.0e-3, 1.0e-6, 1.0e-9]
+    absolute_tolerance: 1.0e-12
+
+    decimal_digits: 60
+    decimal_check_digits: 80
+    decimal_eigenvalues: [1.0, 10.0]
+    decimal_x_star: [0.1, -0.2]
+    decimal_x0: [1.0, 1.0]
+    decimal_steps: [1, 20, 100, 500]
+
   uncertainty:                           # T3: khoảng tin cậy & mô phỏng kiểm tra độ bao phủ — TV4 chủ trì
     confidence_level: 0.95
     bootstrap_resamples: 2000
