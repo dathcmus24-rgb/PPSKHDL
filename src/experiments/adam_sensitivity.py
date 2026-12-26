@@ -1,17 +1,134 @@
-"""Thí nghiệm E12–E15 — Độ nhạy bước học và cơ chế thích nghi theo tọa độ của Adam.
+"""Thuc nghiem do nhay cua Adam."""
 
-Phụ trách chính: TV4 (Giai đoạn 4).
+from collections.abc import Mapping
 
-Đầu ra bàn giao:
-- `results/adam_sensitivity.csv`
-- `results/figures/adam_convergence.png`, `results/figures/adam_sensitivity.png`
-- (Nếu chạy mở rộng P2): `results/adam_epsilon.csv`, `results/adam_rotation.csv`
+from ..optimizers.adam import Adam
+from .adam_common import (
+    ExperimentCase,
+    Trial,
+    build_rotation_cases,
+    run_trial,
+)
 
-Nhiệm vụ cần cài đặt:
-1. E12: Quét `alpha in {1e-5, ..., 1.0}` trên P1, P2, P3 (>= 5 seed); ghi phân phối sai số, số vòng,
-   thời gian và hiện tượng dao động không đơn điệu (không ép Adam vào ngưỡng `2/L`).
-2. E13 (Mở rộng): Ảnh hưởng của `epsilon` ở mẫu số khi gradient nhỏ dần gần cực tiểu.
-3. E14 (Mở rộng): So sánh Adam trên Quadratic đường chéo vs Quadratic xoay trực giao `Q Lambda Q^T`
-   cùng phổ trị riêng để kiểm chứng tính phụ thuộc hệ trục tọa độ (Slide Bài 7, trang 26).
-4. E15: Đối chiếu Adam với GD, Backtracking, Heavy-ball, Nesterov ở ngân sách tương đương trên 3 họ.
-"""
+
+def run_learning_rate_sensitivity(
+    config: Mapping,
+    cases: list[ExperimentCase],
+) -> list[Trial]:
+    """Khao sat do nhay buoc hoc cua Adam (E12)."""
+
+    adam_cfg = config["optimizers"]["adam"]
+    seeds = config["seeds"]["initialization"]
+
+    trials = []
+
+    for case in cases:
+        for seed in seeds:
+
+            x0 = case.initial_point(seed)
+
+            for alpha in adam_cfg["lr_grid"]:
+
+                optimizer = Adam.from_config(
+                    adam_cfg,
+                    alpha=alpha,
+                )
+
+                trial = run_trial(
+                    config=config,
+                    case=case,
+                    method="adam",
+                    optimizer=optimizer,
+                    experiment="E12",
+                    x0=x0,
+                    seed=seed,
+                    alpha=alpha,
+                    epsilon=optimizer.epsilon,
+                )
+
+                trials.append(trial)
+
+    return trials
+
+
+def run_epsilon_sensitivity(
+    config: Mapping,
+    case: ExperimentCase,
+) -> list[Trial]:
+    """Khao sat anh huong cua epsilon trong Adam (E13)."""
+
+    adam_cfg = config["optimizers"]["adam"]
+
+    alpha = config["experiments"][
+        "adam_sensitivity"
+    ]["representative_alpha"]
+
+    seeds = config["seeds"]["initialization"]
+
+    trials = []
+
+    for seed in seeds:
+
+        x0 = case.initial_point(seed)
+
+        for epsilon in adam_cfg["epsilon_grid"]:
+
+            optimizer = Adam.from_config(
+                adam_cfg,
+                alpha=alpha,
+                epsilon=epsilon,
+            )
+
+            trial = run_trial(
+                config=config,
+                case=case,
+                method="adam",
+                optimizer=optimizer,
+                experiment="E13",
+                x0=x0,
+                seed=seed,
+                alpha=alpha,
+                epsilon=epsilon,
+            )
+
+            trials.append(trial)
+
+    return trials
+
+
+def run_rotation_comparison(config: Mapping) -> list[Trial]:
+    """So sanh Adam tren hai he toa do (E14)."""
+
+    cases = build_rotation_cases(config)
+
+    adam_cfg = config["optimizers"]["adam"]
+
+    alpha = config["experiments"][
+        "adam_sensitivity"
+    ]["representative_alpha"]
+
+    trials = []
+
+    for case in cases:
+        for seed in config["seeds"]["initialization"]:
+
+            optimizer = Adam.from_config(
+                adam_cfg,
+                alpha=alpha,
+            )
+
+            trial = run_trial(
+                config=config,
+                case=case,
+                method="adam",
+                optimizer=optimizer,
+                experiment="E14",
+                x0=case.initial_point(seed),
+                seed=seed,
+                alpha=alpha,
+                epsilon=optimizer.epsilon,
+            )
+
+            trials.append(trial)
+
+    return trials
