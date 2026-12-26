@@ -391,8 +391,7 @@ def compute_hb_spectral_radius_grid(
     return np.maximum(rho_L, rho_mu)
 
 
-def plot_hb_spectral_radius(
-    output_path: str | Path,
+def _build_hb_spectral_radius_figure(
     *,
     alpha_L_min: float = 0.1,
     alpha_L_max: float = 4.2,
@@ -401,8 +400,8 @@ def plot_hb_spectral_radius(
     beta_max: float = 0.98,
     beta_points: int = 100,
     kappas: Sequence[float] = (10.0, 100.0),
-) -> Path:
-    """Vẽ bản đồ bán kính phổ lý thuyết Heavy-ball ra `output_path` (backend Agg, không cố định `results/`)."""
+) -> Figure:
+    """Dựng Figure bản đồ bán kính phổ lý thuyết với cột `colorbar` riêng qua `GridSpec`."""
     if len(kappas) == 0:
         raise ValueError("kappas phải có ít nhất một giá trị.")
 
@@ -410,9 +409,11 @@ def plot_hb_spectral_radius(
     beta_vals = np.linspace(beta_min, beta_max, beta_points)
 
     n_panels = len(kappas)
-    fig = Figure(figsize=(6.2 * n_panels, 4.8), dpi=150)
+    fig = Figure(figsize=(6.2 * n_panels + 0.8, 5.0), dpi=150, constrained_layout=True)
     FigureCanvasAgg(fig)
-    axes = fig.subplots(1, n_panels, squeeze=False)[0]
+    gs = fig.add_gridspec(1, n_panels + 1, width_ratios=[1.0] * n_panels + [0.045])
+    axes = [fig.add_subplot(gs[0, idx]) for idx in range(n_panels)]
+    cax = fig.add_subplot(gs[0, n_panels])
 
     vmax = 1.5
     mappable = None
@@ -476,16 +477,37 @@ def plot_hb_spectral_radius(
         ax.legend(loc="lower right", fontsize=8, framealpha=0.85)
 
     if mappable is not None:
-        cbar = fig.colorbar(mappable, ax=list(axes), fraction=0.035, pad=0.03)
+        cbar = fig.colorbar(mappable, cax=cax)
         cbar.set_label("ρ_HB (cắt hiển thị tại 1.5)")
 
     fig.suptitle(
         "Bản đồ bán kính phổ lý thuyết Heavy-ball Momentum (đối chứng trên bậc hai SPD)",
-        fontsize=11,
-        y=0.98,
+        fontsize=11.5,
     )
-    fig.subplots_adjust(left=0.07, right=0.90, top=0.86, bottom=0.12, wspace=0.22)
+    return fig
 
+
+def plot_hb_spectral_radius(
+    output_path: str | Path,
+    *,
+    alpha_L_min: float = 0.1,
+    alpha_L_max: float = 4.2,
+    alpha_L_points: int = 120,
+    beta_min: float = 0.0,
+    beta_max: float = 0.98,
+    beta_points: int = 100,
+    kappas: Sequence[float] = (10.0, 100.0),
+) -> Path:
+    """Vẽ bản đồ bán kính phổ lý thuyết Heavy-ball ra `output_path` (backend Agg, không cố định `results/`)."""
+    fig = _build_hb_spectral_radius_figure(
+        alpha_L_min=alpha_L_min,
+        alpha_L_max=alpha_L_max,
+        alpha_L_points=alpha_L_points,
+        beta_min=beta_min,
+        beta_max=beta_max,
+        beta_points=beta_points,
+        kappas=kappas,
+    )
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=150)

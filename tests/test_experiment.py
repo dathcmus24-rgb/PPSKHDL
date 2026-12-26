@@ -460,4 +460,85 @@ def test_export_invalid_csv_preserves_file(config, tmp_path):
         write_results_csv([{"invalid": 1}], path)
 
     assert path.read_bytes() == original
-    
+
+
+@pytest.mark.parametrize(
+    "problem_cls, optimizer_cls, alpha, x0",
+    [
+        (MockQuadratic, MockGD, 1.0, np.array([3.0, 4.0])),
+        (MockQuadratic, MockGD, 0.1, np.array([3.0, 4.0])),
+        (MockQuadratic, MockFailingOptimizer, 1.0, np.array([3.0, 4.0])),
+        (MockInvalidLoss, MockGD, 1.0, np.array([3.0, 4.0])),
+    ],
+)
+def test_runner_measure_memory_false_matches_full_benchmark(
+    config,
+    tmp_path,
+    problem_cls,
+    optimizer_cls,
+    alpha,
+    x0,
+):
+    fast_cfg = {
+        **config,
+        "runtime": {**config["runtime"], "warmup_runs": 0, "timing_repeats": 1},
+    }
+    full_cfg = {
+        **config,
+        "runtime": {**config["runtime"], "warmup_runs": 1, "timing_repeats": 3},
+    }
+
+    fast = run_experiment(
+        problem_cls(),
+        optimizer_cls(alpha=alpha),
+        x0,
+        fast_cfg,
+        measure_memory=False,
+        **RUN_INFO,
+    )
+    full = run_experiment(
+        problem_cls(),
+        optimizer_cls(alpha=alpha),
+        x0,
+        full_cfg,
+        measure_memory=True,
+        **RUN_INFO,
+    )
+
+    assert fast.status == full.status
+    assert fast.iterations == full.iterations
+    np.testing.assert_array_equal(fast.x_final, full.x_final)
+    assert fast.solution_error == full.solution_error
+    assert fast.objective_gap == full.objective_gap
+    assert fast.function_calls == full.function_calls
+    assert fast.gradient_calls == full.gradient_calls
+    assert fast.history == full.history
+    assert fast.failure_reason == full.failure_reason
+
+    assert fast.memory_bytes is None
+    assert full.memory_bytes is not None and full.memory_bytes >= 0
+
+    row = result_to_row(
+        fast,
+        optimizer_name="MockOpt",
+        problem_name=problem_cls.name,
+        size="d=2",
+    )
+    assert row["bo_nho_byte"] == ""
+    assert "memory_measured=false" in row["ghi_chu"]
+
+    path = tmp_path / "ket_qua_fast.csv"
+    assert write_results_csv([row], path) == 1
+    assert validate_results_csv(path) == 1
+
+
+def test_runner_invalid_measure_memory(config):
+    with pytest.raises(ValueError):
+        run_experiment(
+            MockQuadratic(),
+            MockGD(),
+            np.array([1.0, 2.0]),
+            config,
+            measure_memory="no",
+            **RUN_INFO,
+        )

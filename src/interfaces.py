@@ -127,7 +127,7 @@ class ExperimentResult:
     gradient_calls: int
 
     elapsed_time: float
-    memory_bytes: int
+    memory_bytes: int | None
 
     status: RunStatus
     history: list[IterationRecord]

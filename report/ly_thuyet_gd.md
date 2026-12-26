@@ -130,23 +130,114 @@ $$
 
 Như vậy, ngưỡng phân kỳ $2/L$ chỉ phụ thuộc vào độ cong lớn nhất $L$, còn tốc độ hội tụ nhanh hay chậm bên trong miền ổn định lại phụ thuộc vào số điều kiện $\kappa$.
 
-### 1.5. Ví dụ kiểm chứng một bước cập nhật
+### 1.5. Ví dụ kiểm chứng Gradient Descent bước cố định
 
-Xét hàm hai biến chéo với $\mu = 2$, $L = 10$ và nghiệm đúng tại gốc tọa độ $(0, 0)$:
+Xét ví dụ trong Bài 6, trang 20, với hàm mục tiêu:
 
 $$
-f(x) = x_1^2 + 5 x_2^2,
+f(x) = 0.5x_1^2 + 2.5x_2^2.
+$$
+
+Ma trận Hessian và gradient tương ứng:
+
+$$
+A = \begin{bmatrix}
+1 & 0 \\
+0 & 5
+\end{bmatrix},
 \qquad
-A = \mathrm{diag}(2, 10).
+\nabla f(x) = \begin{bmatrix}
+x_1 \\
+5x_2
+\end{bmatrix}.
 $$
 
-Ngưỡng phân kỳ lý thuyết là $2/L = 0.2$. Xuất phát từ $x_0 = (1, 1)$, gradient ban đầu là $g_0 = (2, 10)$:
+Ta có các tham số:
 
-- Với $\alpha = 0.1 < 0.2$: $x_1 = (0.8, 0.0)$, chuẩn sai số giảm từ $\sqrt{2}$ xuống $0.8$.
-- Với $\alpha = 0.2 = 2/L$: $x_1 = (0.6, -1.0)$, $x_2 = (0.36, 1.0)$, tọa độ thứ hai dao động với biên độ không đổi $\pm 1$.
-- Với $\alpha = 0.25 > 2/L$: $x_1 = (0.5, -1.5)$, $x_2 = (0.25, 2.25)$, tọa độ thứ hai tăng dần độ lớn theo $(-1.5)^k$.
+- Trị riêng nhỏ nhất $\mu = 1$.
+- Trị riêng lớn nhất $L = 5$.
+- Số điều kiện $\kappa = L/\mu = 5$.
+- Ngưỡng ổn định lý thuyết $2/L = 0.4$.
+- Nghiệm tối ưu $x_{\mathrm{ref}} = (0,0)$.
+- Điểm khởi tạo $x_0 = (5,1)$.
 
-Ví dụ này được dùng làm ca kiểm thử đơn vị trong `tests/test_gd.py`.
+Gradient ban đầu là:
+
+$$
+g_0 = \nabla f(x_0) = (5,5).
+$$
+
+Công thức cập nhật theo từng tọa độ:
+
+$$
+x_{k+1,1} = (1-\alpha)x_{k,1}
+$$
+
+$$
+x_{k+1,2} = (1-5\alpha)x_{k,2}.
+$$
+
+Sau k vòng lặp:
+
+$$
+x_k = (5(1-\alpha)^k,(1-5\alpha)^k).
+$$
+
+Xét ba giá trị bước học:
+
+**Trường hợp 1. Bước học $\alpha = 0.2 = 1/L$**
+
+$$
+x_1 = (5,1)-0.2(5,5)=(4,0).
+$$
+
+$$
+x_4 = (5(0.8)^4,0)=(2.048,0).
+$$
+
+Thuật toán hội tụ và thành phần ứng với trị riêng
+lớn nhất bị triệt tiêu ngay sau bước đầu tiên.
+
+**Trường hợp 2. Bước học $\alpha = 0.38 < 2/L$**
+
+$$
+x_1 = (5,1)-0.38(5,5)=(3.1,-0.9).
+$$
+
+$$
+x_4 = (5(0.62)^4,(-0.9)^4)
+= (0.7388168,0.6561).
+$$
+
+Thuật toán hội tụ với tọa độ thứ hai dao động
+tắt dần.
+
+**Trường hợp 3. Bước học $\alpha = 0.42 > 2/L$**
+
+$$
+x_1 = (5,1)-0.42(5,5)=(2.9,-1.1).
+$$
+
+$$
+x_4 = (5(0.58)^4,(-1.1)^4)
+= (0.5658248,1.4641).
+$$
+
+Tọa độ thứ hai dao động với biên độ tăng dần,
+dẫn đến phân kỳ.
+
+Bảng tổng hợp kết quả tính tay:
+
+| Bước học | x sau 1 bước | f sau 1 bước | x sau 4 bước | f sau 4 bước |
+|---|---|---|---|---|
+| 0.20 | (4, 0) | 8.00 | (2.048, 0) | 2.10 |
+| 0.38 | (3.1, -0.9) | 6.83 | (0.7388, 0.6561) | 1.35 |
+| 0.42 | (2.9, -1.1) | 7.23 | (0.5658, 1.4641) | 5.52 |
+
+Các kết quả tính tay trên được sử dụng để kiểm chứng
+tính đúng đắn của thuật toán Gradient Descent trong
+`tests/test_gd.py` thông qua hai hàm `test_one_step()`
+và `test_four_steps()`.
 
 ### 1.6. Xây dựng nghiệm đối chứng cho hàm bậc hai
 
