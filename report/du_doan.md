@@ -84,8 +84,10 @@ Với $\alpha_0L=100$, $c=10^{-4}$ và $\tau=0.5$, mỗi lần dò lùi làm bư
 - **Cách kiểm chứng:** ước lượng độ dốc hồi quy `log-log` theo $\log(md)$ kèm $R^2$ trên `results/complexity.csv` và `results/figures/complexity_loglog.png`.
 
 ### 2.3. Phần dự đoán của TV3 — Nesterov Accelerated Gradient (NAG)
-- **Về biên ổn định thu hẹp $\alpha L < \frac{2(1+\beta)}{1+2\beta}$:** `[TV3 ghi dự đoán sự đối lập giữa miền ổn định của NAG và Heavy-ball khi beta tăng từ 0 lên 0.99]`
-- **Về thí nghiệm nghịch E10:** `[TV3 ghi dự đoán cụ thể cho f(x)=0.5(x_1^2+10x_2^2), alpha=0.16, beta=0.9: trạng thái và tốc độ bùng nổ/co của từng thuật toán]`
+
+**H3.1 — E8 và E9.** Khi $\beta$ tăng từ 0 đến 0.99, biên $\alpha L$ của NAG giảm từ 2 xuống $3.98/2.98\approx1.336$, còn Heavy-ball tăng từ 2 lên 3.98. Trên P1 và P2, dự kiến khoảng chuyển từ co sang phân kỳ chứa biên NAG nếu lưới phân giải được hai phía. Trên P3, dự kiến mốc theo Hessian cục bộ cao hơn mốc dùng cận toàn cục. Với P1, $\kappa=100$, dự kiến NAG cần ít vòng và ít thời gian hơn GD sau khi mỗi phương pháp thử cùng số bước học trên hạt giống riêng. Lợi thế thời gian có thể mất nếu chi phí gradient bổ sung lớn.
+
+**H3.2 — E10 và E11.** Với $f=(x_1^2+10x_2^2)/2$, $\alpha=0.16$, $\beta=0.9$, $x_0=(1,1)$, GD co tiệm cận theo $0.84^k$, Heavy-ball có bao dao động theo $(\sqrt{0.9})^k$, NAG đổi dấu và tăng theo $1.5^k$ trên hướng thứ hai. Đây là suy luận từ phương trình đặc trưng. Trạng thái E10 đã được kiểm tra trong test đơn vị trước khi ghi phần này. Với $\kappa=1$ và biết $L$, dự kiến GD bước $1/L$ đạt dung sai sau một vòng và nhanh hơn Armijo khởi đầu ở $2/L$.
 
 ### 2.4. Phần dự đoán của TV4 — Adam, Sai số số học & Bất định thống kê
 
