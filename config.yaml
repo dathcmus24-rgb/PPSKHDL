@@ -37,7 +37,7 @@ stopping:
   relative_tolerance: 1.0e-6
   max_iterations: 2000
   boundary_max_iterations: 4000          # Dùng khi phân giải sát biên ổn định theo giao thức
-  divergence_factor: 1.0e6               # Ngưỡng nhận diện phân kỳ: E_k > 10^6 * max(1, E_0)
+  divergence_factor: 1.0e+6               # Ngưỡng nhận diện phân kỳ: E_k > 10^6 * max(1, E_0)
   regression_window: 50                  # Cửa sổ hồi quy log sai số phân loại xu hướng co/dao động
   slope_tolerance: 1.0e-4
 
