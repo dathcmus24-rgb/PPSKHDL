@@ -176,3 +176,84 @@ def test_failed_step_preserves_previous_point(monkeypatch):
     assert failed.x_next is None
     assert failed.failure_reason == "non_finite_step"
     np.testing.assert_allclose(advance(nag, problem, x1), [0.87875, 0.125])
+
+
+@pytest.mark.parametrize("factor", [0.99, 1.0, 1.01])
+def test_dominant_mode_near_stability_boundary(factor):
+    """Cô lập hướng L để phân biệt co, dao động tại biên và tăng."""
+    beta = 0.9
+    limit = 2 * (1 + beta) / ((1 + 2 * beta) * 10)
+    problem = quadratic(10.0)
+    nag = Nesterov(alpha=limit * factor, beta=beta)
+    x = np.array([0.0, 1.0])
+    nag.reset(x)
+    for _ in range(200):
+        previous = x
+        x = advance(nag, problem, previous)
+    assert previous[1] * x[1] < 0
+    if factor == 1.0:
+        assert abs(x[1]) > 0.1
+        np.testing.assert_allclose(x, -previous, atol=1e-12)
+    elif factor < 1.0:
+        assert abs(x[1]) < abs(previous[1]) < 0.1
+    else:
+        assert abs(x[1]) > abs(previous[1]) > 1.0
+
+
+def test_tv3_experiments_reproduce_and_link_measurements(config, tmp_path):
+    """Kiểm tra hai lượt thu nhỏ, kể cả nối bảng quyết định với số liệu gốc."""
+    import csv
+    from src.experiments.nag_stability import run_all_nag_experiments
+
+    config["runtime"].update(warmup_runs=0, timing_repeats=1)
+    config["seeds"]["initialization"] = [11, 22]
+    config["optimizers"]["nesterov"].update(
+        heatmap_betas=[0.0, 0.9], heatmap_alpha_L_points=3,
+    )
+    config["optimizers"]["gd"]["alpha_L_grid"] = [1.0, 1.5]
+    config["experiments"]["tv3"].update(
+        logistic_betas=[0.0, 0.9], logistic_alpha_L=[0.5, 1.5],
+        ridge_cases=[[1.0, 0.9]], logistic_cases=[[1.0, 0.0]],
+    )
+
+    def run():
+        output = run_all_nag_experiments(config, tmp_path)
+        return [
+            {k: v for k, v in row.items() if k not in ("thoi_gian_s", "bo_nho_byte")}
+            for row in output["ket_qua_rows"]
+        ]
+
+    first = run()
+    assert run() == first
+    ids = {row["ghi_chu"].split("run_id=")[1].split(";")[0] for row in first}
+    assert len(ids) == len(first)
+
+    def read(name):
+        with (tmp_path / name).open(encoding="utf-8") as handle:
+            return list(csv.DictReader(handle))
+
+    decisions = read("decision_table.csv")
+    assert len(decisions) >= 4
+    for decision in decisions:
+        assert set(decision["run_id"].split("|")) <= ids
+    for row in read("nag_comparison.csv"):
+        assert int(row["calls_used"]) <= int(row["gradient_budget"])
+        if row["protocol"] == "tune":
+            assert int(row["seed"]) not in config["seeds"]["initialization"]
+        else:
+            assert float(row["time_used_ms"]) <= float(row["time_budget_ms"])
+    check = [r for r in read("nag_stability.csv")
+             if r["method"] == "gd" and float(r["alpha_L"]) == 2.001]
+    assert check
+    for row in check:
+        assert row["status"] == "unresolved"
+        assert row["trend"] == "growing"
+        assert float(row["slope"]) == pytest.approx(np.log(1.001), abs=1e-8)
+    assert any(r["superseded_by"] for r in check)
+    traces = {}
+    for point in read("nag_history.csv"):
+        times = traces.setdefault(point["run_id"], [])
+        assert int(point["iteration"]) == len(times)
+        times.append(float(point["elapsed_ms"]))
+    assert traces
+    assert all(times == sorted(times) for times in traces.values())
