@@ -4,8 +4,36 @@
 - **Tài liệu đối chiếu:** Slide Bài 1, 4, 5, 6 (`Bai06_Toi_uu_so_1.pdf` trang 25, 27); Nesterov (2018); Goh (2017).
 
 ## 1. Cơ chế đánh giá gradient tại điểm đẩy trước $y_k$
-- Công thức hệ số cố định: $y_k = x_k + \beta(x_k - x_{k-1})$, $x_{k+1} = y_k - \alpha \nabla f(y_k)$, $x_{-1} = x_0$.
-- `[TV3 so sánh cơ chế "nhìn trước để hãm phanh" của NAG với Heavy-ball và phân biệt NAG hệ số cố định với NAG hệ số biến thiên beta_k = k/(k+3)]`
+
+Theo Bài 6, trang 35, Nesterov tính gradient tại điểm mà quán tính dự kiến đưa nghiệm tới. Với bước học $\alpha>0$, hệ số quán tính cố định $0\leq\beta<1$ và $x_{-1}=x_0$, đặt
+
+$$
+y_k=x_k+\beta(x_k-x_{k-1}).
+$$
+
+Để so sánh một bước từ cùng cặp điểm $x_{k-1},x_k$, ta viết cả hai công thức theo $y_k$.
+
+$$
+\begin{aligned}
+\text{Heavy-ball}\quad x_{k+1}^{\mathrm{HB}} &= y_k-\alpha\nabla f(x_k),\\
+\text{Nesterov}\quad x_{k+1}^{\mathrm{NAG}} &= y_k-\alpha\nabla f(y_k).
+\end{aligned}
+$$
+
+Ở bước đầu, $y_0=x_0$ nên cả hai cùng thực hiện một bước GD. Nếu $\beta=0$, hai phương pháp trùng GD ở mọi bước.
+
+**Vì sao Nesterov có thể hãm sớm?** Xét $f(x)=x^2/2$ có cực tiểu tại $0$ và $f'(x)=x$. Chọn $x_0=1$, $\alpha=0.8$, $\beta=0.5$. Cả hai phương pháp cho $x_1=0.2$. Quán tính đưa điểm dự kiến sang bên kia đáy vì $y_1=0.2+0.5(0.2-1)=-0.2$.
+
+| Phương pháp | Gradient dùng để cập nhật | Điểm sau bước thứ hai |
+|---|---|---|
+| Heavy-ball | $f'(0.2)=0.2$ | $-0.2-0.8(0.2)=-0.36$ |
+| Nesterov | $f'(-0.2)=-0.2$ | $-0.2-0.8(-0.2)=-0.04$ |
+
+Ở bước này, Heavy-ball tiếp tục dịch sang trái. Nesterov nhận thấy gradient đổi dấu tại điểm nhìn trước nên điều chỉnh sang phải, đưa nghiệm gần đáy hơn. Hiệu quả này phụ thuộc bước học và độ cong. Mục 2 xét điều kiện để sai số giảm về dài hạn.
+
+**Hệ số cố định và hệ số biến thiên.** Trong mỗi lượt chạy của đồ án, $\beta$ giữ nguyên. Với biến thể $\beta_k=k/(k+3)$, hệ số tăng từ $0$ và tiến tới $1$. Khi đó hệ số của phương trình truy hồi thay đổi theo $k$, nên không thể áp dụng trực tiếp biên ổn định của một cặp $(\alpha,\beta)$ cố định cho toàn bộ quỹ đạo.
+
+**Chi phí tính gradient.** Chương trình chung tính $\nabla f(x_k)$ để kiểm tra điều kiện dừng. Heavy-ball dùng lại gradient này. Nesterov dùng lại khi $y_k=x_k$ và gọi thêm `objective.grad(y)` khi hai điểm khác nhau. Vì vậy, khi so sánh chi phí cần ghi nhận số lần tính gradient và thời gian thực tế bên cạnh số vòng lặp.
 
 ## 2. Phương trình đặc trưng và biên ổn định thu hẹp $\alpha L < \frac{2(1+\beta)}{1+2\beta}$
 - Phương trình đặc trưng ứng với trị riêng $\lambda_i$: $r^2 - (1+\beta)(1 - \alpha\lambda_i)r + \beta(1 - \alpha\lambda_i) = 0$.
