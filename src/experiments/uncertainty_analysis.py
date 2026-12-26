@@ -217,9 +217,27 @@ def summarize_trial_rows(
         "gradient_calls",
         "memory_bytes",
     ),
+    *,
+    experiments: Sequence[str] = (
+        "E12",
+        "E13",
+        "E14",
+        "E15",
+    ),
+    extra_group_columns: Sequence[str] = (),
 ) -> list[dict]:
     """Tong hop ket qua cua tung cau hinh thuc nghiem."""
 
+    group_columns = (
+        *GROUP_COLUMNS,
+        *extra_group_columns,
+    )
+
+    if len(set(group_columns)) != len(group_columns):
+        raise ValueError(
+            "Cot phan nhom bi trung lap."
+        )
+    
     expected_seeds = set(
         config["seeds"]["initialization"]
     )
@@ -247,19 +265,14 @@ def summarize_trial_rows(
 
             continue
 
-        if row["experiment"] not in (
-            "E12",
-            "E13",
-            "E14",
-            "E15",
-        ):
+        if row["experiment"] not in experiments:
             raise ValueError(
                 "Ma thuc nghiem khong hop le."
             )
 
         key = _group_key(
             row,
-            GROUP_COLUMNS,
+            group_columns,
         )
 
         groups[key].append(row)
@@ -320,7 +333,7 @@ def summarize_trial_rows(
             )
 
             summaries.append({
-                **dict(zip(GROUP_COLUMNS, key)),
+                **dict(zip(group_columns, key)),
                 "metric": metric,
                 "confidence_level": confidence_level,
                 "n_expected": len(expected_seeds),

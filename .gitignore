@@ -45,3 +45,6 @@ report/*.toc
 
 # Tệp nén đóng gói nộp bài
 *.zip
+
+# Tệp kiểm tra hàm
+/test.ipynb

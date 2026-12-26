@@ -462,3 +462,50 @@ def test_read_trial_rows(tmp_path):
         rows[0]["solution_error"]
     ) == pytest.approx(0.01)
     
+    
+def test_summary_separates_momentum_beta(
+    config,
+    comparison_rows,
+):
+
+    rows = []
+
+    for beta in (0.3, 0.9):
+
+        for row in comparison_rows:
+
+            if row["method"] != "momentum":
+                continue
+
+            new_row = dict(row)
+
+            new_row["experiment"] = "E4"
+            new_row["beta"] = beta
+
+            rows.append(new_row)
+
+    summaries = summarize_trial_rows(
+        rows,
+        config,
+        metrics=("solution_error",),
+        experiments=("E4",),
+        extra_group_columns=("beta",),
+    )
+
+    assert len(summaries) == 2
+
+    assert {
+        row["beta"]
+        for row in summaries
+    } == {"0.3", "0.9"}
+
+    assert all(
+        row["sample_size"] == 5
+        for row in summaries
+    )
+
+    assert all(
+        row["n_missing"] == 0
+        for row in summaries
+    )
+    
