@@ -325,4 +325,42 @@ def test_validate_results_csv_no_data(tmp_path):
 
     with pytest.raises(ValueError):
         validate_results_csv(path)
-        
+
+
+def test_validate_results_csv_unmeasured_memory_allowed(tmp_path):
+    path = tmp_path / "ket_qua.csv"
+
+    row = VALID_ROW.copy()
+    row[5] = ""
+    row[6] = (
+        "owner=TV2;seed=11;iters=10;"
+        "status=converged;run_id=E5_001;memory_measured=false"
+    )
+
+    _write_csv(path, CSV_COLUMNS, [row])
+
+    assert validate_results_csv(path) == 1
+
+
+@pytest.mark.parametrize(
+    "memory_value, notes",
+    [
+        ("", "owner=TV2;seed=11;iters=10;status=converged;run_id=E5_002"),
+        ("-1", "owner=TV2;seed=11;iters=10;status=converged;run_id=E5_003;memory_measured=false"),
+    ],
+)
+def test_validate_results_csv_unmeasured_memory_rejected(
+    tmp_path,
+    memory_value,
+    notes,
+):
+    path = tmp_path / "ket_qua.csv"
+
+    row = VALID_ROW.copy()
+    row[5] = memory_value
+    row[6] = notes
+
+    _write_csv(path, CSV_COLUMNS, [row])
+
+    with pytest.raises(ValueError):
+        validate_results_csv(path)

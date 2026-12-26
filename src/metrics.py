@@ -243,18 +243,26 @@ def validate_results_csv(path: str | Path) -> int:
                 line_number,
             )
 
-            # Bo nho phai la so nguyen khong am
-            try:
-                memory = int(record["bo_nho_byte"])
-            except ValueError as exc:
-                raise ValueError(
-                    f"Dong {line_number}: bo_nho_byte phai la so nguyen."
-                ) from exc
+            # Chi cho phep thieu bo nho khi ghi ro khong do bo nho
+            is_memory_unmeasured = any(
+                note.strip() == "memory_measured=false"
+                for note in notes
+            )
 
-            if memory < 0:
-                raise ValueError(
-                    f"Dong {line_number}: bo_nho_byte khong duoc am."
-                )
+            memory_value = record["bo_nho_byte"].strip()
+
+            if memory_value or not is_memory_unmeasured:
+                try:
+                    memory = int(memory_value)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"Dong {line_number}: bo_nho_byte phai la so nguyen."
+                    ) from exc
+
+                if memory < 0:
+                    raise ValueError(
+                        f"Dong {line_number}: bo_nho_byte khong duoc am."
+                    )
 
             row_count += 1
 
