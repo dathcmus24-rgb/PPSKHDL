@@ -22,6 +22,7 @@ seeds:
   step_tuning: 101                       # Hạt giống tách riêng khi chọn bước tương đương
   benchmark: 202                         # Hạt giống cho đo độ phức tạp thời gian/bộ nhớ
   ci_coverage_sim: 303                   # Hạt giống cho mô phỏng kiểm tra độ bao phủ CI (T3)
+  bootstrap: 404
 
 runtime:
   dtype: "float64"
@@ -152,7 +153,11 @@ experiments:
     decimal_x0: [1.0, 1.0]
     decimal_steps: [1, 20, 100, 500]
 
-  uncertainty:                           # T3: khoảng tin cậy & mô phỏng kiểm tra độ bao phủ — TV4 chủ trì
+  uncertainty:
     confidence_level: 0.95
     bootstrap_resamples: 2000
     coverage_trials: 500
+    coverage_sample_sizes: [5, 30]
+    coverage_outlier_probability: 0.05
+    coverage_outlier_shift: 10.0
+    coverage_bernoulli_probability: 0.8
