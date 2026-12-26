@@ -292,8 +292,12 @@ def run_experiment(
     owner_key: str,
     run_id: str,
     boundary: bool = False,
+    measure_memory: bool = True,
 ) -> ExperimentResult:
     """Chay, do chi phi va tra ve ket qua thuc nghiem."""
+
+    if not isinstance(measure_memory, bool):
+        raise ValueError("measure_memory phai la gia tri bool.")
 
     runtime = config["runtime"]
 
@@ -345,7 +349,7 @@ def run_experiment(
 
     owner = config["project"]["owners"][owner_key]
 
-    if tracemalloc.is_tracing():
+    if measure_memory and tracemalloc.is_tracing():
         raise RuntimeError(
             "Can tat tracemalloc truoc khi do chi phi."
         )
@@ -403,20 +407,24 @@ def run_experiment(
         else:
             _verify_repeat(result, current)
 
-    # Do bo nho rieng de khong anh huong phep do thoi gian
-    tracemalloc.start()
-
-    try:
-        memory_result = _run_once(*args)
-        _, peak = tracemalloc.get_traced_memory()
-
-    finally:
-        tracemalloc.stop()
-
-    _verify_repeat(result, memory_result)
-
     result.elapsed_time = float(median(times))
-    result.memory_bytes = peak
+
+    # Do bo nho rieng de khong anh huong phep do thoi gian
+    if measure_memory:
+        tracemalloc.start()
+
+        try:
+            memory_result = _run_once(*args)
+            _, peak = tracemalloc.get_traced_memory()
+
+        finally:
+            tracemalloc.stop()
+
+        _verify_repeat(result, memory_result)
+
+        result.memory_bytes = peak
+    else:
+        result.memory_bytes = None
 
     return result
 
@@ -446,6 +454,9 @@ def result_to_row(
             .replace("\r", " ")
             .replace("\n", " ")
         )
+
+    if result.memory_bytes is None:
+        notes["memory_measured"] = "false"
 
     if extra_notes:
         for key, value in sorted(extra_notes.items()):
@@ -478,7 +489,11 @@ def result_to_row(
             else ""
         ),
         "thoi_gian_s": result.elapsed_time,
-        "bo_nho_byte": result.memory_bytes,
+        "bo_nho_byte": (
+            result.memory_bytes
+            if result.memory_bytes is not None
+            else ""
+        ),
         "ghi_chu": ";".join(
             f"{key}={value}"
             for key, value in notes.items()
