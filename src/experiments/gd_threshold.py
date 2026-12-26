@@ -27,7 +27,6 @@ E2 - Tach anh huong cua L va kappa tren P1:
 
 Ket qua dau ra
     - results/thresholds_gd.csv: chi tiet tung cau hinh, seed va buoc hoc.
-    - results/ket_qua_gd.csv: cac dong GD theo dinh dang 7 cot cua nhom.
     - results/figures/gd_convergence.png: sai so P1 theo vong lap o seed dau.
     - results/figures/gd_threshold.png: trung vi khoang nguong qua cac seed
       co du hai dau mut, kem so seed hop le tren tong so seed.
@@ -40,7 +39,7 @@ import csv
 import numpy as np
 from matplotlib.figure import Figure
 
-from src.experiment import result_to_row, run_experiment, write_results_csv
+from src.experiment import result_to_row, run_experiment
 from src.runtime import PROJECT_ROOT
 from src.optimizers.gd import GradientDescent
 from src.problems.quadratic import QuadraticProblem
@@ -316,5 +315,4 @@ def run_gd_threshold(config):
 
     ghi_csv(out / "thresholds_gd.csv", rows)
     ve_hinh(figs, curves, groups, speeds, seeds[0])
-    write_results_csv(common, out / "ket_qua_gd.csv")
     return common
