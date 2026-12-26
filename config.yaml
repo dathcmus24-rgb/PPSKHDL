@@ -2,7 +2,7 @@
 project:
   topic_code: "B3"
   topic_title: "Ngưỡng phân kỳ của bước học"
-  group_code: "Nhom10
+  group_code: "Nhom10"
   owners:
     TV1: "TV1_NguyenQuocDat_24110137"  # Phụ trách: GD bước cố định & Armijo Backtracking, P1 Quadratic
     TV2: "TV2_TranTanDat_24110141"  # Phụ trách: Heavy-ball Momentum, P2 Ridge, Benchmark chi phí
@@ -37,7 +37,7 @@ stopping:
   relative_tolerance: 1.0e-6
   max_iterations: 2000
   boundary_max_iterations: 4000          # Dùng khi phân giải sát biên ổn định theo giao thức
-  divergence_factor: 1.0e6               # Ngưỡng nhận diện phân kỳ: E_k > 10^6 * max(1, E_0)
+  divergence_factor: 1.0e+6               # Ngưỡng nhận diện phân kỳ: E_k > 10^6 * max(1, E_0)
   regression_window: 50                  # Cửa sổ hồi quy log sai số phân loại xu hướng co/dao động
   slope_tolerance: 1.0e-4
 

@@ -1,4 +1,4 @@
-# Đồ án cuối kỳ: Ngưỡng phân kỳ của bước học (Mã đề tài: B3 — Nhóm 4)
+# Đồ án cuối kỳ: Ngưỡng phân kỳ của bước học (Mã đề tài: B3 — Nhóm 10)
 
 Học phần: **Phương pháp số cho Khoa học Dữ liệu**  
 Khoa Toán — Tin học, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM

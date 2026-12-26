@@ -1,4 +1,4 @@
-# Tuyên bố phân công nhiệm vụ — Đề tài B3 (Nhóm 4)
+# Tuyên bố phân công nhiệm vụ — Đề tài B3 (Nhóm 10)
 
 > **Quy định Mục 1.5 & Mục 3.4:** Tối đa **01 trang**, đặt tại `report/phan_cong.md`. Mỗi thành viên chịu trách nhiệm chính ít nhất một phương án số học (chạy, đo, kiểm thử và trả lời bảo vệ), khớp chính xác với tên người phụ trách trong `results/ket_qua.csv` và `README.md`.
 
@@ -6,10 +6,10 @@
 
 | Thành viên (Họ tên — MSSV) | Phương án số học chịu trách nhiệm chính | Bài toán & Mô-đun mã nguồn phụ trách | Thí nghiệm chủ trì |
 | :--- | :--- | :--- | :--- |
-| **TV1:** `[Họ và tên — MSSV]` | **1. Hạ gradient bước cố định (GD)**<br>**2. GD + Armijo Backtracking** | `src/problems/quadratic.py`<br>`src/optimizers/gd.py`<br>`src/optimizers/backtracking.py`<br>`tests/test_quadratic.py`, `test_gd.py`, `test_backtracking.py` | `E1` (ngưỡng $2/L$), `E2` (tách $L$ và $\kappa$), `E3` (chi phí Armijo), test bắt lỗi đo cố ý |
-| **TV2:** `[Họ và tên — MSSV]` | **3. Heavy-ball Momentum (Polyak)** | `src/problems/ridge.py`<br>`src/optimizers/momentum.py`<br>`src/experiments/spectral_analysis.py`, `hb_stability.py`, `complexity.py`<br>`tests/test_ridge.py`, `test_momentum.py` | `E4`–`E7` (miền ổn định Heavy-ball & **Hình kết quả chính**), benchmark độ phức tạp $\ge 4$ kích cỡ |
-| **TV3:** `[Họ và tên — MSSV]` | **4. Gia tốc Nesterov hệ số cố định (NAG)** | `src/problems/logistic.py`<br>`src/optimizers/nesterov.py`<br>`src/experiments/nag_stability.py`, `counterexample.py`<br>`tests/test_logistic.py`, `test_nesterov.py` | `E8`–`E9` (miền ổn định NAG), `E10`–`E11` (**Thí nghiệm nghịch**), tổng hợp **Bảng quyết định** ($\ge 4$ dòng) |
-| **TV4:** `[Họ và tên — MSSV]` | **5. Adam** (bước học thích nghi theo tọa độ) | `config.yaml`, `scripts/run_all.py`<br>`src/experiment.py`, `metrics.py`, `stopping.py`, `uncertainty.py`<br>`src/optimizers/adam.py`, `src/experiments/adam_sensitivity.py`, `precision.py`<br>`tests/test_adam.py`, `test_metrics.py`, `test_reproducibility.py` | `E12`–`E15` (độ nhạy Adam), tách 4 nguồn sai số, khoảng tin cậy & mô phỏng độ bao phủ, tái lập toàn hệ thống |
+| **TV1:** Nguyễn Quốc Đạt — 24110137 | **1. Hạ gradient bước cố định (GD)**<br>**2. GD + Armijo Backtracking** | `src/problems/quadratic.py`<br>`src/optimizers/gd.py`<br>`src/optimizers/backtracking.py`<br>`tests/test_quadratic.py`, `test_gd.py`, `test_backtracking.py` | `E1` (ngưỡng $2/L$), `E2` (tách $L$ và $\kappa$), `E3` (chi phí Armijo), test bắt lỗi đo cố ý |
+| **TV2:** Trần Tấn Đạt — 24110141 | **3. Heavy-ball Momentum (Polyak)** | `src/problems/ridge.py`<br>`src/optimizers/momentum.py`<br>`src/experiments/spectral_analysis.py`, `hb_stability.py`, `complexity.py`<br>`tests/test_ridge.py`, `test_momentum.py` | `E4`–`E7` (miền ổn định Heavy-ball & **Hình kết quả chính**), benchmark độ phức tạp $\ge 4$ kích cỡ |
+| **TV3:** Huỳnh Thế Khải — 24110179 | **4. Gia tốc Nesterov hệ số cố định (NAG)** | `src/problems/logistic.py`<br>`src/optimizers/nesterov.py`<br>`src/experiments/nag_stability.py`, `counterexample.py`<br>`tests/test_logistic.py`, `test_nesterov.py` | `E8`–`E9` (miền ổn định NAG), `E10`–`E11` (**Thí nghiệm nghịch**), tổng hợp **Bảng quyết định** ($\ge 4$ dòng) |
+| **TV4:** Nguyễn Duy Khánh — 24110183 | **5. Adam** (bước học thích nghi theo tọa độ) | `config.yaml`, `scripts/run_all.py`<br>`src/experiment.py`, `metrics.py`, `stopping.py`, `uncertainty.py`<br>`src/optimizers/adam.py`, `src/experiments/adam_sensitivity.py`, `precision.py`<br>`tests/test_adam.py`, `test_metrics.py`, `test_reproducibility.py` | `E12`–`E15` (độ nhạy Adam), tách 4 nguồn sai số, khoảng tin cậy & mô phỏng độ bao phủ, tái lập toàn hệ thống |
 
 ## 2. Phân công viết báo cáo cuối kỳ (8 mục bắt buộc) và trình bày bảo vệ
 
