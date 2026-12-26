@@ -66,9 +66,11 @@ ALL_STATUSES = (
 
 TRIAL_CSV_COLUMNS = [
     "run_id",
+    "source_run_id",
     "experiment",
     "sweep_stage",
     "comparison_protocol",
+    "measurement_mode",
     "method",
     "problem",
     "problem_family",
@@ -119,6 +121,9 @@ THRESHOLD_CSV_COLUMNS = [
     "alpha_L_plus",
     "midpoint",
     "half_width",
+    "stable_rate_at_minus",
+    "converged_rate_at_minus",
+    "unstable_rate_at_plus",
     "n_transitional_between",
     "is_monotone",
     "resolved",
@@ -135,6 +140,8 @@ class MeasuredRecord:
 
     row: dict[str, Any]
     result: ExperimentResult
+    reuse_key: tuple[Any, ...] | None = None
+    reused: bool = False
 
 
 def _sanitize_token(value: Any) -> str:
@@ -204,7 +211,12 @@ def sample_problem_initial_point(
     weight = float(np.clip(dominant_mode_weight, -0.99, 0.99))
     perp_scale = math.sqrt(max(0.0, 1.0 - weight * weight))
     direction = perp_scale * z_perp + weight * v_max
-    direction = direction / float(np.linalg.norm(direction))
+    dir_norm = float(np.linalg.norm(direction))
+    if dir_norm == 0.0:
+        sign = 1.0 if float(z[0]) >= 0.0 else -1.0
+        direction = sign * v_max
+    else:
+        direction = direction / dir_norm
 
     x0 = w_ref + float(initial_radius) * direction
     return x0.astype(np_dtype)
@@ -239,13 +251,95 @@ def _build_quadratic_problem(config: Mapping[str, Any], kappa: float, *, L: floa
     q_cfg = config["problems"]["quadratic"]
     data_seed = int(config["seeds"]["data_generation"])
     dtype_str = str(config["runtime"]["dtype"])
+    rotations = q_cfg["rotations"]
+    rotation = "orthogonal" if "orthogonal" in rotations else str(rotations[0])
     return QuadraticProblem(
         dim=int(q_cfg["dim"]),
         L=float(q_cfg["default_L"] if L is None else L),
         kappa=float(kappa),
-        rotation=str(q_cfg["rotations"][0]),
+        rotation=rotation,
         seed=data_seed,
         dtype=dtype_str,
+    )
+
+
+def _prepare_measurement_mode(
+    config: Mapping[str, Any],
+    measurement_mode: str,
+) -> tuple[dict[str, Any], bool]:
+    """Chuẩn bị `(config_hiệu_lực, measure_memory)` cho 3 chế độ đo chuẩn.
+
+    - `"phase_scan"`: `warmup_runs=0`, `timing_repeats=1`, `measure_memory=False`.
+    - `"timing"`: giữ nguyên `warmup_runs` / `timing_repeats`, `measure_memory=False`.
+    - `"benchmark"`: giữ nguyên cấu hình và bật `measure_memory=True`.
+    """
+    if measurement_mode == "phase_scan":
+        cfg_copy = dict(config)
+        cfg_copy["runtime"] = dict(config["runtime"], warmup_runs=0, timing_repeats=1)
+        return cfg_copy, False
+    if measurement_mode == "timing":
+        cfg_copy = dict(config)
+        cfg_copy["runtime"] = dict(config["runtime"])
+        return cfg_copy, False
+    if measurement_mode == "benchmark":
+        cfg_copy = dict(config)
+        cfg_copy["runtime"] = dict(config["runtime"])
+        return cfg_copy, True
+    raise ValueError(
+        f"measurement_mode không hợp lệ: {measurement_mode!r}. "
+        "Chỉ chấp nhận 'phase_scan', 'timing', hoặc 'benchmark'."
+    )
+
+
+def _make_reuse_key(
+    *,
+    problem_family: str,
+    problem_name: str,
+    method: str,
+    data_seed: int,
+    init_seed: int,
+    x0: Vector,
+    alpha: float,
+    alpha_L: float,
+    beta: float,
+    config: Mapping[str, Any],
+    measurement_mode: str,
+    boundary: bool,
+) -> tuple[Any, ...]:
+    """Tạo khóa định danh đầy đủ mọi điều kiện đồng nhất để tái sử dụng lượt đo."""
+    eff_cfg, measure_memory = _prepare_measurement_mode(config, measurement_mode)
+    runtime_cfg = eff_cfg["runtime"]
+    dtype_str = str(runtime_cfg["dtype"])
+    warmups = int(runtime_cfg["warmup_runs"])
+    repeats = int(runtime_cfg["timing_repeats"])
+    stopping_cfg = StoppingConfig.from_mapping(eff_cfg["stopping"])
+    max_iters = int(stopping_cfg.iteration_limit(boundary=boundary))
+    stopping_sig = (
+        float(stopping_cfg.absolute_tolerance),
+        float(stopping_cfg.relative_tolerance),
+        max_iters,
+        float(stopping_cfg.divergence_factor),
+        int(stopping_cfg.regression_window),
+        float(stopping_cfg.slope_tolerance),
+    )
+    x0_arr = np.asarray(x0)
+    return (
+        str(problem_family),
+        str(problem_name),
+        str(method),
+        int(data_seed),
+        int(init_seed),
+        str(x0_arr.dtype),
+        x0_arr.tobytes(),
+        round(float(alpha), 15),
+        round(float(alpha_L), 12),
+        round(float(beta), 12),
+        dtype_str,
+        stopping_sig,
+        str(measurement_mode),
+        bool(measure_memory),
+        warmups,
+        repeats,
     )
 
 
@@ -268,23 +362,41 @@ def _execute_trial(
     owner_key: str,
     run_id: str,
     boundary: bool = False,
+    measurement_mode: str = "phase_scan",
 ) -> MeasuredRecord:
     """Chạy một lượt đo qua `src.experiment.run_experiment()` của TV4."""
     from ..experiment import run_experiment
 
-    stopping_cfg = StoppingConfig.from_mapping(config["stopping"])
+    eff_cfg, measure_memory = _prepare_measurement_mode(config, measurement_mode)
+    stopping_cfg = StoppingConfig.from_mapping(eff_cfg["stopping"])
     max_iters = int(stopping_cfg.iteration_limit(boundary=boundary))
-    dtype_str = str(config["runtime"]["dtype"])
+    dtype_str = str(eff_cfg["runtime"]["dtype"])
+
+    reuse_key = _make_reuse_key(
+        problem_family=problem_family,
+        problem_name=problem.name,
+        method=method,
+        data_seed=data_seed,
+        init_seed=init_seed,
+        x0=x0,
+        alpha=alpha,
+        alpha_L=alpha_L,
+        beta=beta,
+        config=config,
+        measurement_mode=measurement_mode,
+        boundary=boundary,
+    )
 
     result = run_experiment(
         problem=problem,
         optimizer=optimizer,
         x0=x0.copy(),
-        config=config,
+        config=eff_cfg,
         seed=int(init_seed),
         owner_key=owner_key,
         run_id=run_id,
         boundary=boundary,
+        measure_memory=measure_memory,
     )
 
     L, mu, kappa, L_global, L_local = _problem_spectral_info(problem)
@@ -307,9 +419,11 @@ def _execute_trial(
 
     row: dict[str, Any] = {
         "run_id": run_id,
+        "source_run_id": "",
         "experiment": experiment,
         "sweep_stage": sweep_stage,
         "comparison_protocol": comparison_protocol,
+        "measurement_mode": measurement_mode,
         "method": method,
         "problem": problem.name,
         "problem_family": problem_family,
@@ -339,11 +453,11 @@ def _execute_trial(
         "gradient_calls": int(result.gradient_calls),
         "elapsed_time": float(result.elapsed_time),
         "time_per_iteration": time_per_iter,
-        "memory_bytes": int(result.memory_bytes),
+        "memory_bytes": result.memory_bytes,
         "owner": result.owner,
         "failure_reason": result.failure_reason if result.failure_reason is not None else "",
     }
-    return MeasuredRecord(row=row, result=result)
+    return MeasuredRecord(row=row, result=result, reuse_key=reuse_key, reused=False)
 
 
 def summarize_alpha_L_point(statuses: Sequence[str]) -> dict[str, Any]:
@@ -408,8 +522,18 @@ def _extract_single_rule_bracket(
     ngưỡng quan sát được, KHÔNG phải khoảng tin cậy thống kê hay cận sai số tuyệt đối.
     """
     class_key = f"{rule}_class"
+    by_alpha = {float(p["alpha_L"]): p for p in points}
     stable_vals = [float(p["alpha_L"]) for p in points if p[class_key] == "stable"]
     unstable_vals = [float(p["alpha_L"]) for p in points if p[class_key] == "unstable"]
+
+    def _rates(a_minus: float | None, a_plus: float | None) -> dict[str, float | None]:
+        p_minus = by_alpha.get(a_minus) if a_minus is not None else None
+        p_plus = by_alpha.get(a_plus) if a_plus is not None else None
+        return {
+            "stable_rate_at_minus": float(p_minus["stable_rate"]) if p_minus is not None else None,
+            "converged_rate_at_minus": float(p_minus["converged_rate"]) if p_minus is not None else None,
+            "unstable_rate_at_plus": float(p_plus["unstable_rate"]) if p_plus is not None else None,
+        }
 
     if not stable_vals and not unstable_vals:
         return {
@@ -419,6 +543,7 @@ def _extract_single_rule_bracket(
             "alpha_L_plus": None,
             "midpoint": None,
             "half_width": None,
+            **_rates(None, None),
             "n_transitional_between": len(points),
             "is_monotone": True,
             "resolved": False,
@@ -426,13 +551,15 @@ def _extract_single_rule_bracket(
         }
 
     if not unstable_vals:
+        a_minus = max(stable_vals)
         return {
             "rule": rule,
             "n_grid_points": len(points),
-            "alpha_L_minus": max(stable_vals),
+            "alpha_L_minus": a_minus,
             "alpha_L_plus": None,
             "midpoint": None,
             "half_width": None,
+            **_rates(a_minus, None),
             "n_transitional_between": 0,
             "is_monotone": True,
             "resolved": False,
@@ -440,13 +567,15 @@ def _extract_single_rule_bracket(
         }
 
     if not stable_vals:
+        a_plus = min(unstable_vals)
         return {
             "rule": rule,
             "n_grid_points": len(points),
             "alpha_L_minus": None,
-            "alpha_L_plus": min(unstable_vals),
+            "alpha_L_plus": a_plus,
             "midpoint": None,
             "half_width": None,
+            **_rates(None, a_plus),
             "n_transitional_between": 0,
             "is_monotone": True,
             "resolved": False,
@@ -475,6 +604,7 @@ def _extract_single_rule_bracket(
             "alpha_L_plus": min_unstable,
             "midpoint": None,
             "half_width": None,
+            **_rates(alpha_minus, min_unstable),
             "n_transitional_between": n_between,
             "is_monotone": False,
             "resolved": False,
@@ -497,6 +627,7 @@ def _extract_single_rule_bracket(
         "alpha_L_plus": min_unstable,
         "midpoint": midpoint,
         "half_width": half_width,
+        **_rates(max_stable, min_unstable),
         "n_transitional_between": n_between,
         "is_monotone": True,
         "resolved": True,
@@ -590,11 +721,16 @@ def run_e4_beta_thresholds(
     quadratic_kappas: Sequence[float] | None = None,
     ridge_configs: Sequence[tuple[float, float]] | None = None,
     init_seeds: Sequence[int] | None = None,
+    measurement_mode: str = "phase_scan",
+    reuse_records: Sequence[MeasuredRecord] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[MeasuredRecord]]:
     """E4 — Quét hai tầng (`coarse` và `refined`) độc lập để trích ngưỡng theo `beta`.
 
     Không trộn trạng thái giữa tầng thô (`max_iterations`) và tầng tinh chỉnh
     (`boundary_max_iterations`). Không sử dụng biên lý thuyết để chọn khoảng tinh chỉnh.
+    Cho phép tái sử dụng lượt đo từ `reuse_records` (ví dụ từ E5) khi và chỉ khi toàn bộ
+    khóa điều kiện đồng nhất trùng khớp; các dòng tái sử dụng luôn gắn `source_run_id`
+    và `reused=True` để không ghi trùng vào `ket_qua.csv`.
     """
     hb_cfg = config["optimizers"]["momentum"]
     q_cfg = config["problems"]["quadratic"]
@@ -602,6 +738,12 @@ def run_e4_beta_thresholds(
     dtype_str = str(config["runtime"]["dtype"])
     dom_weight = float(q_cfg.get("dominant_mode_init_weight", 0.2))
     stopping_cfg = StoppingConfig.from_mapping(config["stopping"])
+
+    reuse_index = {
+        rec.reuse_key: rec
+        for rec in (reuse_records or ())
+        if rec.reuse_key is not None and not rec.reused
+    }
 
     seeds = [int(s) for s in (config["seeds"]["initialization"] if init_seeds is None else init_seeds)]
     betas = [float(b) for b in (hb_cfg["beta_grid"] if beta_grid is None else beta_grid)]
@@ -649,31 +791,63 @@ def run_e4_beta_thresholds(
         for beta in betas:
             # Tầng 1: quét thô với ngân sách mặc định (boundary=False)
             coarse_records: list[dict[str, Any]] = []
-            for alpha_L in coarse_vals:
+            for idx, alpha_L in enumerate(coarse_vals):
                 alpha_L_f = float(alpha_L)
                 alpha = alpha_L_f / L
                 for seed in seeds:
-                    run_id = _build_run_id("E4", "coarse", "hb", tag, f"b{beta:g}", f"aL{alpha_L_f:.6g}", f"ds{data_seed}", f"is{seed}")
-                    opt = HeavyBallMomentum(alpha=alpha, beta=beta)
-                    rec = _execute_trial(
-                        problem=problem,
+                    run_id = _build_run_id("E4", "coarse", "hb", tag, f"b{beta:g}", f"i{idx}", f"aL{alpha_L_f:.6g}", f"ds{data_seed}", f"is{seed}")
+                    candidate_key = _make_reuse_key(
                         problem_family=family,
-                        optimizer=opt,
-                        x0=x0_map[seed],
-                        config=config,
-                        experiment="E4",
-                        sweep_stage="coarse",
-                        comparison_protocol="threshold_sweep",
+                        problem_name=problem.name,
                         method="heavy_ball",
+                        data_seed=data_seed,
+                        init_seed=seed,
+                        x0=x0_map[seed],
                         alpha=alpha,
                         alpha_L=alpha_L_f,
                         beta=beta,
-                        data_seed=data_seed,
-                        init_seed=seed,
-                        owner_key="TV2",
-                        run_id=run_id,
+                        config=config,
+                        measurement_mode=measurement_mode,
                         boundary=False,
                     )
+                    src_rec = reuse_index.get(candidate_key)
+                    if src_rec is not None:
+                        reused_row = dict(src_rec.row)
+                        reused_row.update({
+                            "run_id": run_id,
+                            "source_run_id": str(src_rec.row["run_id"]),
+                            "experiment": "E4",
+                            "sweep_stage": "coarse",
+                            "comparison_protocol": "threshold_sweep",
+                        })
+                        rec = MeasuredRecord(
+                            row=reused_row,
+                            result=src_rec.result,
+                            reuse_key=candidate_key,
+                            reused=True,
+                        )
+                    else:
+                        opt = HeavyBallMomentum(alpha=alpha, beta=beta)
+                        rec = _execute_trial(
+                            problem=problem,
+                            problem_family=family,
+                            optimizer=opt,
+                            x0=x0_map[seed],
+                            config=config,
+                            experiment="E4",
+                            sweep_stage="coarse",
+                            comparison_protocol="threshold_sweep",
+                            method="heavy_ball",
+                            alpha=alpha,
+                            alpha_L=alpha_L_f,
+                            beta=beta,
+                            data_seed=data_seed,
+                            init_seed=seed,
+                            owner_key="TV2",
+                            run_id=run_id,
+                            boundary=False,
+                            measurement_mode=measurement_mode,
+                        )
                     records.append(rec)
                     raw_rows.append(rec.row)
                     coarse_records.append(rec.row)
@@ -701,11 +875,11 @@ def run_e4_beta_thresholds(
             if c_minus is not None and c_plus is not None and maj["is_monotone"] and refined_points >= 2:
                 refined_vals = np.linspace(float(c_minus), float(c_plus), int(refined_points))
                 refined_records: list[dict[str, Any]] = []
-                for alpha_L in refined_vals:
+                for idx, alpha_L in enumerate(refined_vals):
                     alpha_L_f = float(alpha_L)
                     alpha = alpha_L_f / L
                     for seed in seeds:
-                        run_id = _build_run_id("E4", "refined", "hb", tag, f"b{beta:g}", f"aL{alpha_L_f:.6g}", f"ds{data_seed}", f"is{seed}")
+                        run_id = _build_run_id("E4", "refined", "hb", tag, f"b{beta:g}", f"i{idx}", f"aL{alpha_L_f:.6g}", f"ds{data_seed}", f"is{seed}")
                         opt = HeavyBallMomentum(alpha=alpha, beta=beta)
                         rec = _execute_trial(
                             problem=problem,
@@ -725,6 +899,7 @@ def run_e4_beta_thresholds(
                             owner_key="TV2",
                             run_id=run_id,
                             boundary=True,
+                            measurement_mode=measurement_mode,
                         )
                         records.append(rec)
                         raw_rows.append(rec.row)
@@ -756,6 +931,7 @@ def run_e5_stability_heatmap(
     beta_values: Sequence[float] | None = None,
     kappas: Sequence[float] | None = None,
     init_seeds: Sequence[int] | None = None,
+    measurement_mode: str = "phase_scan",
 ) -> tuple[list[dict[str, Any]], list[MeasuredRecord]]:
     """E5 — Quét lưới 2D `(alpha_L, beta)` trên `P1 Quadratic` sinh dữ liệu Hình kết quả chính."""
     hb_cfg = config["optimizers"]["momentum"]
@@ -794,11 +970,11 @@ def run_e5_stability_heatmap(
         x0_map = _get_cached_init_points(problem, seeds, dom_weight, dtype_str)
 
         for beta in beta_vals:
-            for alpha_L in alpha_L_vals:
+            for idx, alpha_L in enumerate(alpha_L_vals):
                 alpha_L_f = float(alpha_L)
                 alpha = alpha_L_f / L
                 for seed in seeds:
-                    run_id = _build_run_id("E5", "grid", "hb", f"p1_k{kappa:g}", f"b{beta:g}", f"aL{alpha_L_f:.6g}", f"ds{data_seed}", f"is{seed}")
+                    run_id = _build_run_id("E5", "grid", "hb", f"p1_k{kappa:g}", f"b{beta:g}", f"i{idx}", f"aL{alpha_L_f:.6g}", f"ds{data_seed}", f"is{seed}")
                     opt = HeavyBallMomentum(alpha=alpha, beta=beta)
                     rec = _execute_trial(
                         problem=problem,
@@ -818,6 +994,7 @@ def run_e5_stability_heatmap(
                         owner_key="TV2",
                         run_id=run_id,
                         boundary=False,
+                        measurement_mode=measurement_mode,
                     )
                     records.append(rec)
                     rows.append(rec.row)
@@ -831,6 +1008,7 @@ def run_e6_kappa_convergence(
     quadratic_kappas: Sequence[float] | None = None,
     ridge_cases: Sequence[tuple[float, float]] | None = None,
     init_seeds: Sequence[int] | None = None,
+    measurement_mode: str = "timing",
 ) -> tuple[list[dict[str, Any]], list[MeasuredRecord]]:
     """E6 — Ảnh hưởng của `kappa` trên `P1 Quadratic` và `P2 Ridge` với 4 chế độ đối chiếu."""
     q_cfg = config["problems"]["quadratic"]
@@ -914,6 +1092,7 @@ def run_e6_kappa_convergence(
                     owner_key=owner_key,
                     run_id=run_id,
                     boundary=False,
+                    measurement_mode=measurement_mode,
                 )
                 records.append(rec)
                 rows.append(rec.row)
@@ -931,6 +1110,8 @@ def run_e7_hb_vs_gd_and_logistic(
     init_seeds: Sequence[int] | None = None,
     include_e7a: bool = True,
     include_e7b: bool = True,
+    e7a_measurement_mode: str = "timing",
+    e7b_measurement_mode: str = "phase_scan",
 ) -> tuple[list[dict[str, Any]], list[MeasuredRecord]]:
     """E7a (so sánh HB vs GD tách hai giao thức) và E7b (khảo sát phi tuyến `P3 Logistic`)."""
     q_cfg = config["problems"]["quadratic"]
@@ -987,6 +1168,7 @@ def run_e7_hb_vs_gd_and_logistic(
                             owner_key=owner_key,
                             run_id=run_id,
                             boundary=False,
+                            measurement_mode=e7a_measurement_mode,
                         )
                         records.append(rec)
                         rows.append(rec.row)
@@ -1023,6 +1205,7 @@ def run_e7_hb_vs_gd_and_logistic(
                 owner_key="TV1",
                 run_id=run_id,
                 boundary=False,
+                measurement_mode=e7a_measurement_mode,
             )
             records.append(rec)
             rows.append(rec.row)
@@ -1049,15 +1232,21 @@ def run_e7_hb_vs_gd_and_logistic(
                     owner_key="TV2",
                     run_id=run_id,
                     boundary=False,
+                    measurement_mode=e7a_measurement_mode,
                 )
                 records.append(rec)
                 rows.append(rec.row)
 
         # Vùng điều kiện tốt (kappa in {1, 10}) với beta lớn (0.95, 0.99) tại alpha_L = 1.0
         for kappa_wc in (1.0, 10.0):
-            p_wc = _build_quadratic_problem(config, kappa_wc)
-            L_wc = float(p_wc.lipschitz_constant())
-            x0_wc = _get_cached_init_points(p_wc, seeds, dom_weight, dtype_str)
+            if kappa_wc == 10.0:
+                p_wc = p1_k10
+                L_wc = L_k10
+                x0_wc = x0_k10
+            else:
+                p_wc = _build_quadratic_problem(config, kappa_wc)
+                L_wc = float(p_wc.lipschitz_constant())
+                x0_wc = _get_cached_init_points(p_wc, seeds, dom_weight, dtype_str)
             if kappa_wc != 10.0:
                 for seed in seeds:
                     run_id = _build_run_id("E7a", "base_gd", f"p1_k{kappa_wc:g}", "aL1", f"ds{data_seed}", f"is{seed}")
@@ -1079,6 +1268,7 @@ def run_e7_hb_vs_gd_and_logistic(
                         owner_key="TV1",
                         run_id=run_id,
                         boundary=False,
+                        measurement_mode=e7a_measurement_mode,
                     )
                     records.append(rec)
                     rows.append(rec.row)
@@ -1104,6 +1294,7 @@ def run_e7_hb_vs_gd_and_logistic(
                         owner_key="TV2",
                         run_id=run_id,
                         boundary=False,
+                        measurement_mode=e7a_measurement_mode,
                     )
                     records.append(rec)
                     rows.append(rec.row)
@@ -1148,6 +1339,7 @@ def run_e7_hb_vs_gd_and_logistic(
                             owner_key="TV2",
                             run_id=run_id,
                             boundary=False,
+                            measurement_mode=e7b_measurement_mode,
                         )
                         records.append(rec)
                         rows.append(rec.row)
@@ -1174,14 +1366,19 @@ def write_dict_csv(
 
 
 def collect_ket_qua_rows(records: Sequence[MeasuredRecord]) -> list[dict[str, Any]]:
-    """Chuyển TOÀN BỘ lượt đo (không lọc chọn kết quả thuận lợi) sang chuẩn 7 cột TV4."""
+    """Chuyển TOÀN BỘ lượt đo vật lý duy nhất (không lọc chọn, không trùng reuse) sang chuẩn 7 cột TV4."""
     rows: list[dict[str, Any]] = []
+    seen_run_ids: set[str] = set()
     for rec in records:
+        if rec.reused or rec.result.run_id in seen_run_ids:
+            continue
+        seen_run_ids.add(rec.result.run_id)
         r = rec.row
         size_label = f"d{r['dim']}_k{r['kappa']:.3g}"
         extra = {
             "experiment": r["experiment"],
             "stage": r["sweep_stage"],
+            "mode": r["measurement_mode"],
             "alpha_L": f"{r['alpha_L']:.6g}",
             "beta": f"{r['beta']:g}",
         }
@@ -1362,19 +1559,21 @@ def plot_main_stability_result(
     return out
 
 
-def plot_hb_stability_map(
+def _build_hb_stability_map_figure(
     stability_rows: Sequence[Mapping[str, Any]],
     threshold_rows: Sequence[Mapping[str, Any]],
-    output_path: str | Path,
-) -> Path:
-    """Vẽ tỷ lệ ổn định liên tục `stable_rate` kèm khoảng ngưỡng E4 (`[alpha_-, alpha_+]`)."""
+) -> Figure:
+    """Dựng Figure bản đồ tỷ lệ ổn định với cột `colorbar` riêng qua `GridSpec`."""
     kappas = sorted({float(r["kappa"]) for r in stability_rows})
     if not kappas:
         raise ValueError("Không có dữ liệu stability_rows để vẽ hb_stability_map.")
 
-    fig = Figure(figsize=(6.2 * len(kappas), 4.8), dpi=150)
+    n_panels = len(kappas)
+    fig = Figure(figsize=(6.2 * n_panels + 0.8, 5.0), dpi=150, constrained_layout=True)
     FigureCanvasAgg(fig)
-    axes = fig.subplots(1, len(kappas), squeeze=False)[0]
+    gs = fig.add_gridspec(1, n_panels + 1, width_ratios=[1.0] * n_panels + [0.045])
+    axes = [fig.add_subplot(gs[0, idx]) for idx in range(n_panels)]
+    cax = fig.add_subplot(gs[0, n_panels])
     mappable = None
 
     for ax, kappa in zip(axes, kappas):
@@ -1432,12 +1631,20 @@ def plot_hb_stability_map(
         ax.legend(loc="lower right", fontsize=8, framealpha=0.88)
 
     if mappable is not None:
-        cbar = fig.colorbar(mappable, ax=list(axes), fraction=0.035, pad=0.03)
+        cbar = fig.colorbar(mappable, cax=cax)
         cbar.set_label("Tỷ lệ seed ổn định (converged + contracting)")
 
-    fig.suptitle("Tỷ lệ ổn định theo seed và khoảng ngưỡng quan sát từ E4", fontsize=11, y=0.98)
-    fig.subplots_adjust(left=0.07, right=0.90, top=0.86, bottom=0.12, wspace=0.22)
+    fig.suptitle("Tỷ lệ ổn định theo seed và khoảng ngưỡng quan sát từ E4", fontsize=11.5)
+    return fig
 
+
+def plot_hb_stability_map(
+    stability_rows: Sequence[Mapping[str, Any]],
+    threshold_rows: Sequence[Mapping[str, Any]],
+    output_path: str | Path,
+) -> Path:
+    """Vẽ tỷ lệ ổn định liên tục `stable_rate` kèm khoảng ngưỡng E4 (`[alpha_-, alpha_+]`)."""
+    fig = _build_hb_stability_map_figure(stability_rows, threshold_rows)
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=150)
@@ -1448,13 +1655,16 @@ def plot_hb_vs_gd(
     convergence_rows: Sequence[Mapping[str, Any]],
     output_path: str | Path,
 ) -> Path:
-    """Vẽ tổng hợp 3 ô phụ cho `E6` (theo `kappa`), `E7a` (HB vs GD) và `E7b` (`P3 Logistic`)."""
-    fig = Figure(figsize=(16.5, 4.8), dpi=150)
+    """Vẽ tổng hợp lưới 2×2 cho `E6` (số vòng lặp & thời gian), `E7a` (HB vs GD) và `E7b` (`P3 Logistic`)."""
+    fig = Figure(figsize=(13.5, 9.2), dpi=150)
     FigureCanvasAgg(fig)
-    axes = fig.subplots(1, 3)
+    axes_grid = fig.subplots(2, 2)
+    ax0 = axes_grid[0, 0]
+    ax_time = axes_grid[0, 1]
+    ax1 = axes_grid[1, 0]
+    ax2 = axes_grid[1, 1]
 
-    # Panel 1: E6 trên P1 Quadratic (số vòng lặp trung vị theo kappa; đánh dấu riêng lượt chạm ngân sách)
-    ax0 = axes[0]
+    # Panel (0, 0) & (0, 1): E6 trên P1 Quadratic (số vòng lặp & thời gian trung vị theo kappa)
     e6_p1 = [r for r in convergence_rows if r.get("experiment") == "E6" and r.get("problem_family") == "P1_quadratic"]
     method_styles = [
         ("gd_1_over_L", "GD α=1/L", "o", "#1f77b4"),
@@ -1470,13 +1680,24 @@ def plot_hb_vs_gd(
         if not grouped:
             continue
         xs = sorted(grouped)
-        ys = [float(np.median([float(rr["iterations"]) for rr in grouped[k]])) for k in xs]
+        ys_iters = [float(np.median([float(rr["iterations"]) for rr in grouped[k]])) for k in xs]
+        ys_time = [max(float(np.median([float(rr["elapsed_time"]) for rr in grouped[k]])), 1e-12) for k in xs]
         hit_any = [any(bool(rr.get("hit_budget")) for rr in grouped[k]) for k in xs]
-        ax0.plot(xs, ys, label=label, color=color, linewidth=1.6)
-        for x, y, hit in zip(xs, ys, hit_any):
+        ax0.plot(xs, ys_iters, label=label, color=color, linewidth=1.6)
+        ax_time.plot(xs, ys_time, label=label, color=color, linewidth=1.6)
+        for x, y_it, y_t, hit in zip(xs, ys_iters, ys_time, hit_any):
             ax0.scatter(
                 [x],
-                [y],
+                [y_it],
+                marker=marker,
+                s=42,
+                facecolors="none" if hit else color,
+                edgecolors=color,
+                linewidths=1.4,
+            )
+            ax_time.scatter(
+                [x],
+                [y_t],
                 marker=marker,
                 s=42,
                 facecolors="none" if hit else color,
@@ -1487,12 +1708,19 @@ def plot_hb_vs_gd(
     ax0.set_yscale("log")
     ax0.set_xlabel("κ")
     ax0.set_ylabel("Số vòng lặp trung vị (rỗng = chạm K_max)")
-    ax0.set_title("E6: Hội tụ theo κ (P1 Quadratic)")
+    ax0.set_title("E6a: Số vòng lặp theo κ (P1 Quadratic)")
     ax0.grid(True, which="both", linestyle=":", alpha=0.5)
     ax0.legend(fontsize=7.5)
 
-    # Panel 2: E7a — so sánh tỷ lệ ổn định / hội tụ giữa same_step và matched_baseline
-    ax1 = axes[1]
+    ax_time.set_xscale("log")
+    ax_time.set_yscale("log")
+    ax_time.set_xlabel("κ")
+    ax_time.set_ylabel("Thời gian chạy trung vị (s) (rỗng = chạm K_max)")
+    ax_time.set_title("E6b: Thời gian thực thi theo κ (P1 Quadratic)")
+    ax_time.grid(True, which="both", linestyle=":", alpha=0.5)
+    ax_time.legend(fontsize=7.5)
+
+    # Panel (1, 0): E7a — so sánh tỷ lệ ổn định / hội tụ giữa same_step và matched_baseline
     e7a = [r for r in convergence_rows if r.get("experiment") == "E7a"]
     labels: list[str] = []
     stable_vals: list[float] = []
@@ -1519,8 +1747,7 @@ def plot_hb_vs_gd(
     ax1.set_title("E7a: Heavy-ball so với GD")
     ax1.legend(fontsize=7.5)
 
-    # Panel 3: E7b — P3 Logistic đối chiếu L_global và L_local
-    ax2 = axes[2]
+    # Panel (1, 1): E7b — P3 Logistic đối chiếu L_global và L_local
     e7b = [r for r in convergence_rows if r.get("experiment") == "E7b"]
     if e7b:
         grouped_log: dict[tuple[float, float], list[str]] = defaultdict(list)
@@ -1552,8 +1779,8 @@ def plot_hb_vs_gd(
     ax2.grid(True, linestyle=":", alpha=0.5)
     ax2.legend(fontsize=7.5)
 
-    fig.suptitle("Tổng hợp E6 & E7: tốc độ hội tụ, đối chiếu GD và giới hạn phi tuyến Logistic", fontsize=11, y=0.98)
-    fig.subplots_adjust(left=0.06, right=0.98, top=0.86, bottom=0.20, wspace=0.25)
+    fig.suptitle("Tổng hợp E6 & E7: tốc độ hội tụ, đối chiếu GD và giới hạn phi tuyến Logistic", fontsize=11.5, y=0.98)
+    fig.subplots_adjust(left=0.07, right=0.97, top=0.90, bottom=0.10, wspace=0.25, hspace=0.34)
 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1569,6 +1796,7 @@ def run_all_hb_experiments(
 ) -> dict[str, Any]:
     """Chạy trọn bộ E4–E7, lưu CSV và xuất đủ 4 hình (kể cả `hb_spectral_radius.png`).
 
+    Chạy E5 trước rồi tái sử dụng hợp lệ các lượt trùng cho tầng thô E4.
     Chỉ gọi trên cấu hình đầy đủ SAU KHI nhóm đã khóa `report/du_doan.md`.
     """
     out_dir = Path(output_dir)
@@ -1576,12 +1804,12 @@ def run_all_hb_experiments(
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_dir.mkdir(parents=True, exist_ok=True)
 
-    e4_rows, e4_thresholds, e4_records = run_e4_beta_thresholds(config)
     e5_rows, e5_records = run_e5_stability_heatmap(config)
+    e4_rows, e4_thresholds, e4_records = run_e4_beta_thresholds(config, reuse_records=e5_records)
     e6_rows, e6_records = run_e6_kappa_convergence(config)
     e7_rows, e7_records = run_e7_hb_vs_gd_and_logistic(config)
 
-    all_records = [*e4_records, *e5_records, *e6_records, *e7_records]
+    all_records = [*e5_records, *e4_records, *e6_records, *e7_records]
     conv_rows = [*e6_rows, *e7_rows]
 
     paths: dict[str, Path] = {}
@@ -1627,6 +1855,7 @@ def run_all_hb_experiments(
         "ket_qua_rows": ket_qua_rows,
         "counts": {
             "e4_raw": len(e4_rows),
+            "e4_reused_from_e5": sum(1 for r in e4_records if r.reused),
             "e4_thresholds": len(e4_thresholds),
             "e5": len(e5_rows),
             "e6": len(e6_rows),

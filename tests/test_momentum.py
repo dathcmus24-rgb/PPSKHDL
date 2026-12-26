@@ -29,6 +29,7 @@ import pytest
 import yaml
 
 from src.experiments.spectral_analysis import (
+    _build_hb_spectral_radius_figure,
     classify_heavy_ball_mode,
     compute_hb_spectral_radius_grid,
     gd_spectral_radius,
@@ -417,3 +418,26 @@ def test_plot_hb_spectral_radius_writes_png(tmp_path: Path):
     assert out_file.is_file()
     assert out_file.stat().st_size > 1000
     assert out_file.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_hb_spectral_radius_layout_no_colorbar_overlap():
+    fig = _build_hb_spectral_radius_figure(
+        alpha_L_points=25,
+        beta_points=20,
+        kappas=(10.0, 100.0),
+    )
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+
+    assert len(fig.axes) == 3
+    ax_left, ax_right, cax = fig.axes
+    bb_left = ax_left.get_window_extent(renderer)
+    bb_right = ax_right.get_window_extent(renderer)
+    bb_cax = cax.get_window_extent(renderer)
+
+    assert bb_left.x1 < bb_right.x0
+    assert bb_right.x1 < bb_cax.x0
+    for ax in (ax_left, ax_right):
+        leg = ax.get_legend()
+        assert leg is not None
+        assert leg.get_window_extent(renderer).x1 < bb_cax.x0
