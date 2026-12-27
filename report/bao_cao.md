@@ -63,20 +63,20 @@
 ## 6. Bảng quyết định và thí nghiệm nghịch
 *(Dự kiến: ~1.5 trang — Điều phối: TV3)*
 
-Ưu tiên tỷ lệ đạt dung sai, sau đó chọn thời gian trung vị thấp nhất trên các lượt đạt. Mỗi dòng dùng năm khởi tạo ghép cặp. Các mốc $\kappa$ là những trường hợp đã đo. `decision_table.csv` lưu mã từng lượt để đối chiếu với `nag_runs.csv`.
+Ưu tiên tỷ lệ đạt dung sai, sau đó chọn thời gian trung vị thấp nhất trên các lượt đạt. Mỗi dòng dùng cùng năm điểm khởi tạo cho các phương pháp (seed 11, 22, 33, 44, 55). Các số trong bảng có dạng **trung vị [nhỏ nhất–lớn nhất]** giữa các seed. Số vòng và thời gian đến khi đạt dung sai chỉ tính trên các lượt đạt. Các mốc $\kappa$ là những trường hợp đã đo. `decision_table.csv` lưu mã từng lượt để đối chiếu với `nag_runs.csv`.
 
 | Điều kiện | Lựa chọn | Bằng chứng trên máy đo |
 |---|---|---|
-| P1, $\kappa=1$, biết $L$ | GD bước $1/L$ | GD và Armijo đều đạt sau một vòng. GD gọi hàm 2 lần, Armijo 4 lần. Trung vị 0.089 và 0.122 ms. |
-| P1 xoay, $\kappa=10$, chọn bước riêng | GD | 66 vòng, 2.64 ms. NAG 101 vòng, 6.61 ms. |
-| P1 xoay, $\kappa=100$, chọn bước riêng | NAG | 170 vòng, 10.71 ms. HB 248 vòng, 13.06 ms. |
-| P1 chéo, $\kappa=10$, $\beta=0.9$, $\alpha L=1.6$ | GD | GD và HB đạt 5/5 sau trung vị 74 và 241 vòng. NAG phân kỳ 5/5. |
+| P1, $\kappa=1$, biết $L$ | GD bước $1/L$ | GD 5/5, 1 [1–1] vòng, 0.0894 [0.0829–0.101] ms. Armijo 5/5, 1 [1–1] vòng, 0.1215 [0.1129–0.2344] ms. |
+| P1 xoay, $\kappa=10$, chọn bước riêng | GD | GD 5/5, 66 [62–72] vòng, 2.639 [2.455–2.893] ms. NAG 5/5, 101 [94–105] vòng, 6.611 [5.707–8.03] ms. |
+| P1 xoay, $\kappa=100$, chọn bước riêng | NAG | NAG 5/5, 170 [152–172] vòng, 10.71 [9.408–11.04] ms. HB 5/5, 248 [248–252] vòng, 13.06 [12.34–13.19] ms. |
+| P1 chéo, $\kappa=10$, $\beta=0.9$, $\alpha L=1.6$ | GD | GD 5/5, 74 [56–77] vòng, 4.198 [3.89–5.156] ms. HB 5/5, 241 [212–241] vòng, 11.75 [10.37–14.2] ms. NAG 0/5, phân kỳ 5/5 ở vòng 49 [49–49]. |
 
-**E10 — Khi chuyển bước GD sang NAG gây phân kỳ.** Với $f(x)=(x_1^2+10x_2^2)/2$, $\alpha=0.16$, $\beta=0.9$, ta có $1.35714<\alpha L=1.6<2<3.8$. Trên hướng cong nhất, NAG nhân cả điểm đẩy trước với $1-\alpha L=-0.6$. Phương trình đặc trưng có nghiệm $-1.5$ và $0.36$. Thành phần thứ nhất đảo dấu và tăng biên độ 50% mỗi bước. Từ điểm cố định $(1,1)$, sai số NAG đạt $2.19\times10^8$ ở vòng 49. GD đạt dung sai ở vòng 67, HB ở vòng 212. Hình giới hạn ở 200 vòng, `counterexample_history.csv` lưu đến lúc dừng. E9 cho thấy việc chọn lại bước có thể đổi thứ tự hiệu quả.
+**E10 — Khi chuyển bước GD sang NAG gây phân kỳ.** Với $f(x)=(x_1^2+10x_2^2)/2$, $\alpha=0.16$, $\beta=0.9$, ta có $1.35714<\alpha L=1.6<2<3.8$. Trên hướng cong nhất, NAG nhân cả điểm đẩy trước với $1-\alpha L=-0.6$. Phương trình đặc trưng có nghiệm $-1.5$ và $0.36$. Thành phần thứ nhất đảo dấu và tăng biên độ 50% mỗi bước. Từ điểm cố định $(1,1)$, sai số NAG đạt $2.19\times10^8$ ở vòng 49. GD đạt dung sai ở vòng 67, HB ở vòng 212. Hình giới hạn ở 200 vòng, `counterexample_history.csv` lưu đến lúc dừng. Với năm điểm đầu ngẫu nhiên trong bảng, GD đạt sau 56–77 vòng và HB sau 212–241 vòng. Cả năm lượt NAG đều chạm ngưỡng phân kỳ ở vòng 49. E9 cho thấy việc chọn lại bước có thể đổi thứ tự hiệu quả.
 
 ![E10. Sai số nghiệm tại cùng bước học, các đường kết thúc khi dừng hoặc đến giới hạn hiển thị.](../results/figures/counterexample.png)
 
-**E11.** Armijo thử $2/L$ rồi giảm còn $1/L$. Khi đã biết $L$, GD đi thẳng tới nghiệm. Chi phí ước lượng $L$ nằm ngoài phép đo và có thể làm mất lợi thế này. Nguồn cho cả hai thí nghiệm là `counterexample.csv`.
+**E11.** Armijo thử $2/L$ rồi giảm còn $1/L$. Khi đã biết $L$, GD đi thẳng tới nghiệm. Ở cả năm seed, hai phương pháp đều đạt sau một vòng. GD gọi hàm 2 lần, Armijo 4 lần. Thời gian GD dao động từ 0.0829 đến 0.1010 ms, Armijo từ 0.1129 đến 0.2344 ms. Chi phí ước lượng $L$ nằm ngoài phép đo và có thể làm mất lợi thế này. Nguồn cho cả hai thí nghiệm là `counterexample.csv`.
 
 ## 7. Định lượng bất định
 *(Dự kiến: ~1.0 trang — Điều phối: TV4)*
