@@ -40,7 +40,7 @@ $$
 f(x) = \frac{1}{2}(x - x^\star)^\top A (x - x^\star), \qquad A = Q \Lambda Q^\top \succ 0,
 $$
 
-trong đó $Q$ trực giao ($Q^\top Q = I_d$), $\Lambda = \operatorname{diag}(\lambda_1, \dots, \lambda_d)$ với $0 < \mu = \lambda_1 \le \dots \le \lambda_d = L$, và số điều kiện $\kappa = L / \mu$.
+trong đó $Q$ trực giao ($Q^\top Q = I_d$), $\Lambda = \mathrm{diag}(\lambda_1, \dots, \lambda_d)$ với $0 < \mu = \lambda_1 \le \dots \le \lambda_d = L$, và số điều kiện $\kappa = L / \mu$.
 
 Vì $\nabla f(x_k) = A(x_k - x^\star)$, đặt sai số trong cơ sở vectơ riêng là $e_k = Q^\top (x_k - x^\star)$. Nhân trái công thức truy hồi với $Q^\top$, hệ $d$ chiều tách thành $d$ hệ vô hướng độc lập theo từng trị riêng $\lambda_i$ ($i = 1, \dots, d$):
 
@@ -243,7 +243,7 @@ Tại $w = 0$, mọi $z_i = 0$ nên $D_{ii}(0) = 1/4$: **chặn $L_{\text{global
 
 ## 4. Ví dụ kiểm chứng tính tay (Slide Bài 6, tr. 26 & `tests/test_momentum.py`)
 
-Xét hàm bậc hai $f(x) = 0.5\, x_1^2 + 2.5\, x_2^2$, suy ra $\nabla f(x) = (x_1,\, 5x_2)^\top$, $H = \operatorname{diag}(1, 5)$ ($\mu = 1, L = 5, \kappa = 5$). Chọn $x_{-1} = x_0 = (5, 1)^\top$, $\alpha = 0.2$, $\beta = 0.5$:
+Xét hàm bậc hai $f(x) = 0.5\, x_1^2 + 2.5\, x_2^2$, suy ra $\nabla f(x) = (x_1,\, 5x_2)^\top$, $H = \mathrm{diag}(1, 5)$ ($\mu = 1, L = 5, \kappa = 5$). Chọn $x_{-1} = x_0 = (5, 1)^\top$, $\alpha = 0.2$, $\beta = 0.5$:
 
 - **Bước 1** ($\nabla f(x_0) = (5, 5)^\top$, $x_0 - x_{-1} = (0, 0)^\top$):
 
