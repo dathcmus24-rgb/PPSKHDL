@@ -14,16 +14,16 @@ Khoa Toán — Tin học, Trường Đại học Khoa học Tự nhiên, ĐHQG-H
 
 | Ký hiệu | Họ và tên (MSSV) | Phương án số học chịu trách nhiệm chính | Hạng mục hệ thống / bài toán phụ trách |
 | :--- | :--- | :--- | :--- |
-| **TV1** | `[Nguyễn Quốc Đạt - 24110137]` | **GD bước cố định** & **GD + Armijo Backtracking** | Bài toán `P1 Quadratic`, đối chứng ngưỡng $2/L$, test bắt lỗi đo cố ý |
-| **TV2** | `[Trần Tấn Đạt - 24110141]` | **Heavy-ball Momentum** | Bài toán `P2 Ridge`, phân tích bán kính phổ, bản đồ miền ổn định (kết quả chính), benchmark độ phức tạp |
-| **TV3** | `[Huỳnh Thế Khải - 24110179]` | **Nesterov Accelerated Gradient (NAG)** | Bài toán `P3 Logistic`, thí nghiệm nghịch `E10`, tổng hợp bảng quyết định ($\ge 4$ dòng) |
-| **TV4** | `[Nguyễn Duy Khánh - 24110183]` | **Adam** (đại diện bước học thích nghi) | Hệ thống `config.yaml` / `runner` / `metrics` / `stopping`, tách nguồn sai số, khoảng tin cậy & tái lập |
+| **TV1** | Nguyễn Quốc Đạt - 24110137 | **GD bước cố định** & **GD + Armijo Backtracking** | Bài toán `P1 Quadratic`, đối chứng ngưỡng $2/L$, test bắt lỗi đo cố ý |
+| **TV2** | Trần Tấn Đạt - 24110141 | **Heavy-ball Momentum** | Bài toán `P2 Ridge`, phân tích bán kính phổ, bản đồ miền ổn định (kết quả chính), benchmark độ phức tạp |
+| **TV3** | Huỳnh Thế Khải - 24110179 | **Nesterov Accelerated Gradient (NAG)** | Bài toán `P3 Logistic`, thí nghiệm nghịch `E10`, tổng hợp bảng quyết định ($\ge 4$ dòng) |
+| **TV4** | Nguyễn Duy Khánh - 24110183 | **Adam** (đại diện bước học thích nghi) | Hệ thống `config.yaml` / `runner` / `metrics` / `stopping`, tách nguồn sai số, khoảng tin cậy & tái lập |
 
 ---
 
 ## 3. Cách cài đặt
 
-Yêu cầu Python $\ge 3.11$. Từ thư mục gốc `doan-B3-Nhom4/`, tạo môi trường ảo (khuyến nghị đặt ngoài thư mục nén khi nộp) và cài đặt đúng các gói trong `requirements.txt`:
+Yêu cầu Python $\ge 3.12$ (Khuyến nghị dùng Python 3.13 vì đã kiểm chứng đầy đủ trên Python 3.13.7; `numpy==2.5.1` và `scipy==1.18.1` yêu cầu Python $\ge 3.12$). Từ thư mục gốc , tạo môi trường và cài đặt đúng các gói trong `requirements.txt`:
 
 ```bash
 pip install -r requirements.txt
@@ -33,7 +33,7 @@ pip install -r requirements.txt
 
 ## 4. Cách chạy lại toàn bộ và kiểm thử
 
-Từ thư mục gốc `doan-B3-Nhom4/`:
+Từ thư mục gốc `doan-B3-Nhom10/`:
 
 ```bash
 # 1. Sinh lại toàn bộ thư mục results/ từ đầu (dưới 15 phút trên CPU, không dùng mạng)
@@ -43,22 +43,14 @@ python scripts/run_all.py --config config.yaml
 pytest -q
 ```
 
-Nếu có các thí nghiệm quét lưới siêu mịn hoặc mở rộng (`P2`) vượt ngân sách 15 phút CPU, nhóm tách riêng vào:
-
-```bash
-python scripts/run_extended.py --config config.yaml
-```
-
 ---
 
 ## 5. Thời gian chạy đã đo
 
-> *Điền số đo thực tế trên CPU trước khi nộp (Mục 5.2 & 5.6):*
-
-- Cấu hình máy đo: `[Điền CPU, RAM, OS, blas_threads=1]`
-- Thời gian chạy `python scripts/run_all.py --config config.yaml`: `[... phút ... giây]` *(yêu cầu: < 15 phút)*
-- Thời gian chạy `pytest -q`: `[... giây]` *(yêu cầu: < 3 phút)*
-- Thời gian chạy `scripts/run_extended.py` (nếu có): `[... phút ... giây]`
+- **Cấu hình máy đo (mốc chung toàn nhóm):** `AMD Ryzen 7 8845HS, 32 GB RAM (31.3 GB khả dụng), Microsoft Windows 11 Home, Python 3.13.7, blas_threads=1`
+- **Thời gian chạy `python scripts/run_all.py --config config.yaml`:** `6 phút 38.5 giây (398.52 s)` — sinh đồng bộ `42` tệp kết quả (`28` tệp `.csv` với `10.455` dòng trong `results/ket_qua.csv`, `4.964` dòng trong `results/confidence_intervals.csv`, và `14` đồ thị `.png` trong `results/figures/`), đạt yêu cầu `< 15 phút` CPU.
+- **Thời gian chạy `pytest -q`:** `29.77 giây` (`318 passed`, `0` lỗi; đạt yêu cầu `< 3 phút`).
+- **Kiểm chứng tái lập:** 2 lần chạy độc lập `run_all.py` khớp tuyệt đối `10.455/10.455` dòng trên mọi cột xác định (`assert_reproducible` đạt).
 
 ---
 
@@ -82,17 +74,17 @@ python scripts/run_extended.py --config config.yaml
 
 ## 8. Hạn chế đã biết
 
-> *Cập nhật sau khi hoàn thành thực nghiệm (Mục 5.6 & Mục 8 báo cáo):*
-
-- `[Ghi rõ giới hạn kích thước mẫu n=5 seed khi ước lượng khoảng tin cậy, độ phân giải hữu hạn của lưới quét ngưỡng bước học, và sự khác biệt giữa hằng số L toàn cục với độ cong Hessian cục bộ trên bài toán phi tuyến Logistic P3.]`
+- **Cỡ mẫu hạt giống khởi tạo nhỏ (`n = 5` seed trên cùng dữ liệu tổng hợp):** khoảng tin cậy Student và bootstrap có thể rộng hoặc giảm độ bao phủ khi phân phối lệch mạnh/có ngoại lai (được kiểm chứng định lượng trong `results/coverage_simulation.csv`).
+- **Độ phân giải lưới quét và giới hạn vòng lặp (`K_max = 2000`, mở rộng `4000`):** các cấu hình sát biên ổn định hoặc có số điều kiện rất lớn ($\kappa \ge 10^3$) có thể dừng ở trạng thái `contracting`/`unresolved` thay vì hội tụ hoàn toàn; nửa độ rộng khoảng ngưỡng (`half_width`) phản ánh độ phân giải lưới chứ không phải khoảng tin cậy thống kê.
+- **Giới hạn của hằng số Lipschitz toàn cục trên bài toán phi tuyến (`P3 Logistic`):** độ cong thực tế biến thiên theo $w$ ($L_{\text{local}} < L_{\text{global}}$), nên biên bậc hai theo $L_{\text{global}}$ chỉ là mốc bảo thủ; ngoài ra `LogisticProblem` hiện cài đặt cố định ở `float64`.
+- **Chi phí cố định ở kích cỡ dữ liệu nhỏ (benchmark T4):** độ dốc `log-log` thời gian thực nghiệm theo $N = md$ ($p_{md} \approx 0.23\text{–}0.28$) thấp hơn bậc tiệm cận lý thuyết $1.0$ do chi phí cố định mỗi vòng lặp Python/NumPy chi phối ở các kích cỡ nhỏ `(256, 16)`–`(2048, 128)`.
+- **Phạm vi tinh gọn của thí nghiệm Adam (`TV4`):** quy trình chính tập trung vào độ nhạy bước học (`E12`), đối chứng 5 thuật toán (`E15`), tách nguồn sai số (`float32`/`float64` & `Decimal`) và định lượng bất định; phần khảo sát mở rộng theo $\varepsilon$ và xoay hệ trục (`E13–E14` ghi trong `report/du_doan.md`) được tinh gọn khỏi `run_all.py` để đảm bảo ngân sách chạy toàn hệ thống và được giải trình trung thực trong báo cáo cuối kỳ.
 
 ---
 
 ## 9. Quy ước làm việc nhóm trên GitHub
 
-> Mở tệp `report/B3_Lo_trinh_va_phan_cong_nhom_4.html` trực tiếp bằng trình duyệt để xem chi tiết nhiệm vụ 6 giai đoạn của từng thành viên (`TV1`–`TV4`), giao thức thực nghiệm E1–E15 và checklist nghiệm thu 19 mục.
-
 1. **Không sửa tay bất kỳ tệp nào trong `results/`**; mọi bảng `.csv` và hình `.png` phải do mã nguồn sinh ra từ `config.yaml`.
 2. **Không khóa cứng tham số/seed trong `src/`** và **không dùng đường dẫn tuyệt đối**.
 3. **Khóa tệp `report/du_doan.md`** ngay sau mốc nộp Tuần 8 (không chỉnh sửa lại để khớp số liệu sau khi chạy).
-4. Mỗi thành viên làm việc trên nhánh riêng (`feat/tv1-gd`, `feat/tv2-momentum`, `feat/tv3-nesterov`, `feat/tv4-runner-adam`) và chạy `pytest -q` trước khi mở Pull Request.
+4. Mỗi thành viên làm việc trên nhánh riêng (`feat/tv1-gd-armijo`, `feat/tv2-momentum`, `tv3-khai`, `feat/tv4-runner-adam`) và chạy `pytest -q` trước khi mở Pull Request.

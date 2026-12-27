@@ -1,0 +1,2 @@
+family,problem,dtype,reg_lambda,gradient_norm_reference,reference_error_bound
+P3,logistic_m300_d20_s100_r0_l0.01,float64,0.01,8.807791563317651e-16,8.807791563317651e-14
