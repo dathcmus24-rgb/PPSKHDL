@@ -1,18 +1,71 @@
 # Ghi chép lý thuyết GĐ1 — Nesterov Accelerated Gradient (NAG)
 
 - **Phụ trách:** TV3
-- **Tài liệu đối chiếu:** Slide Bài 1, 4, 5, 6 (`Bai06_Toi_uu_so_1.pdf` trang 25, 27); Nesterov (2018); Goh (2017).
+- **Tài liệu đối chiếu:** Slide Bài 1, 4, 5, 6 (`Bai06_Toi_uu_so_1.pdf` trang 7, 18, 35); Nesterov (2018); Goh (2017).
 
 ## 1. Cơ chế đánh giá gradient tại điểm đẩy trước $y_k$
-- Công thức hệ số cố định: $y_k = x_k + \beta(x_k - x_{k-1})$, $x_{k+1} = y_k - \alpha \nabla f(y_k)$, $x_{-1} = x_0$.
-- `[TV3 so sánh cơ chế "nhìn trước để hãm phanh" của NAG với Heavy-ball và phân biệt NAG hệ số cố định với NAG hệ số biến thiên beta_k = k/(k+3)]`
+
+Theo Bài 6, trang 35, Nesterov tính gradient tại điểm mà quán tính dự kiến đưa nghiệm tới. Với bước học $\alpha>0$, hệ số quán tính cố định $0\leq\beta<1$ và $x_{-1}=x_0$, đặt
+
+$$
+y_k=x_k+\beta(x_k-x_{k-1}).
+$$
+
+Để so sánh một bước từ cùng cặp điểm $x_{k-1},x_k$, ta viết cả hai công thức theo $y_k$.
+
+$$
+\begin{aligned}
+\text{Heavy-ball}\quad x_{k+1}^{\mathrm{HB}} &= y_k-\alpha\nabla f(x_k),\\
+\text{Nesterov}\quad x_{k+1}^{\mathrm{NAG}} &= y_k-\alpha\nabla f(y_k).
+\end{aligned}
+$$
+
+Ở bước đầu, $y_0=x_0$ nên cả hai cùng thực hiện một bước GD. Nếu $\beta=0$, hai phương pháp trùng GD ở mọi bước.
+
+**Vì sao Nesterov có thể hãm sớm?** Xét $f(x)=x^2/2$ có cực tiểu tại $0$ và $f'(x)=x$. Chọn $x_0=1$, $\alpha=0.8$, $\beta=0.5$. Cả hai phương pháp cho $x_1=0.2$. Quán tính đưa điểm dự kiến sang bên kia đáy vì $y_1=0.2+0.5(0.2-1)=-0.2$.
+
+| Phương pháp | Gradient dùng để cập nhật | Điểm sau bước thứ hai |
+|---|---|---|
+| Heavy-ball | $f'(0.2)=0.2$ | $-0.2-0.8(0.2)=-0.36$ |
+| Nesterov | $f'(-0.2)=-0.2$ | $-0.2-0.8(-0.2)=-0.04$ |
+
+Ở bước này, Heavy-ball tiếp tục dịch sang trái. Nesterov nhận thấy gradient đổi dấu tại điểm nhìn trước nên điều chỉnh sang phải, đưa nghiệm gần đáy hơn. Hiệu quả này phụ thuộc bước học và độ cong. Mục 2 xét điều kiện để sai số giảm về dài hạn.
+
+**Hệ số cố định và hệ số biến thiên.** Trong mỗi lượt chạy của đồ án, $\beta$ giữ nguyên. Với biến thể $\beta_k=k/(k+3)$, hệ số tăng từ $0$ và tiến tới $1$. Khi đó hệ số của phương trình truy hồi thay đổi theo $k$, nên không thể áp dụng trực tiếp biên ổn định của một cặp $(\alpha,\beta)$ cố định cho toàn bộ quỹ đạo.
+
+**Chi phí tính gradient.** Chương trình chung tính $\nabla f(x_k)$ để kiểm tra điều kiện dừng. Heavy-ball dùng lại gradient này. Nesterov dùng lại khi $y_k=x_k$ và gọi thêm `objective.grad(y)` khi hai điểm khác nhau. Vì vậy, khi so sánh chi phí cần ghi nhận số lần tính gradient và thời gian thực tế bên cạnh số vòng lặp.
 
 ## 2. Phương trình đặc trưng và biên ổn định thu hẹp $\alpha L < \frac{2(1+\beta)}{1+2\beta}$
-- Phương trình đặc trưng ứng với trị riêng $\lambda_i$: $r^2 - (1+\beta)(1 - \alpha\lambda_i)r + \beta(1 - \alpha\lambda_i) = 0$.
-- `[TV3 chứng minh điều kiện tại r = -1 dẫn tới alpha * L < 2(1+beta)/(1+2*beta) <= 2, giải thích vì sao beta càng gần 1 thì biên ổn định tối đa của NAG càng thu hẹp về 4/(3L)]`
+
+Xét $f(x)=\tfrac12(x-x^\star)^\top A(x-x^\star)+c$, với $A$ đối xứng xác định dương, $Av_i=\lambda_i v_i$ và $L=\max_i\lambda_i$. Đặt $u_k=v_i^\top(x_k-x^\star)$ và $q=1-\alpha\lambda_i$. Vì $\nabla f(y_k)=A(y_k-x^\star)$, chiếu bước NAG lên $v_i$ cho
+
+$$
+u_{k+1}=q[(1+\beta)u_k-\beta u_{k-1}],\qquad
+p(r)=r^2-(1+\beta)qr+\beta q.
+$$
+
+Để sai số mất đi trên mọi hướng, cả hai nghiệm phải có môđun nhỏ hơn 1. Với đa thức thực bậc hai hệ số đầu bằng 1, điều này tương đương $p(1)>0$, $p(-1)>0$ và tích hai nghiệm nhỏ hơn 1. Thật vậy, với cặp phức liên hợp, tích bằng bình phương môđun. Với hai nghiệm thực, hai điều kiện dấu buộc chúng cùng thuộc một trong ba khoảng chia bởi $-1,1$ và điều kiện tích loại hai khoảng ngoài.
+
+Ở đây $p(1)=\alpha\lambda_i>0$ khi $\alpha>0$, còn $\beta q<1$ vì $q<1$ và $0\le\beta<1$. Điều kiện còn lại là
+
+$$
+p(-1)=1+(1+2\beta)q>0
+\iff \alpha\lambda_i<\frac{2(1+\beta)}{1+2\beta}.
+$$
+
+Hướng có $\lambda_i=L$ giới hạn bước học. Do đó điều kiện chính xác cho NAG hệ số cố định trên bài toán này là
+
+$$
+0<\alpha L<B(\beta)=\frac{2(1+\beta)}{1+2\beta}.
+$$
+
+Tại biên, nghiệm $-1$ tạo thành phần đổi dấu không tắt nếu được kích thích. Vượt biên, $p(-1)<0$ và $p(r)\to+\infty$ khi $r\to-\infty$, nên có nghiệm nhỏ hơn $-1$. Vì $B'(\beta)=-2/(1+2\beta)^2$, biên giảm từ $2/L$ về $4/(3L)$ khi $\beta\to1^-$. Với Heavy-ball, hệ số của $u_{k-1}$ là $-\beta$ và biên tăng theo $2(1+\beta)/L$. Sự ổn định tiệm cận không đảm bảo đạt dung sai trong ngân sách hữu hạn.
 
 ## 3. Thiết kế toán học cho Thí nghiệm nghịch E10 và bài toán Logistic P3
-- `[TV3 trình bày cách chọn alpha nằm trong khe (2(1+beta)/((1+2beta)L), 2/L) cho phản ví dụ E10]`
+
+Chọn $0<\beta<1$ để $B(\beta)<2<2(1+\beta)$. Khi $B(\beta)/L<\alpha<2/L$, chỉ NAG vượt biên trong ba phương pháp. Với $A=\operatorname{diag}(1,10)$, $\beta=0.9$, ba ngưỡng NAG, GD, Heavy-ball lần lượt là $3.8/28$, $0.2$, $0.38$. Chọn $\alpha=0.16$ và $x_{-1}=x_0=(1,1)^\top$ để kích thích cả hai hướng.
+
+GD nhân từng tọa độ với $0.84$ và $-0.6$. Với Heavy-ball, $r^2-(1+\beta-\alpha\lambda_i)r+\beta=0$ có hai nghiệm phức liên hợp trên mỗi hướng nên bao sai số co theo $(\sqrt{0.9})^k$. Với NAG trên hướng thứ hai, $p(r)=r^2+1.14r-0.54=(r+1.5)(r-0.36)$. Từ $u_0=1$, $u_1=-0.6$, suy ra $u_k=(16/31)(-1.5)^k+(15/31)(0.36)^k$. Hệ số của nghiệm gây phân kỳ khác 0. E10 kiểm tra rủi ro dùng chung bước học, còn E9 cho phép từng thuật toán tự chọn bước với cùng ngân sách.
 
 ### 3.1. Hàm mục tiêu Logistic L2 và đạo hàm
 
@@ -91,3 +144,19 @@ $$
 $$
 
 Khi quét bước học trên P3, dùng $\alpha L_{\rm global}$ làm trục ngang và đối chiếu quỹ đạo với mốc $\alpha_{\rm local}L_{\rm global}$. Mốc này mô tả xấp xỉ gần nghiệm. Quỹ đạo từ điểm đầu xa nghiệm có thể đi qua các vùng có độ cong khác, nên cần đo riêng ngưỡng quan sát và tỷ lệ đạt dung sai.
+
+## 4. Ghi chú bảo vệ TV3 (phút 10–15)
+
+| Thời lượng | Nội dung và số liệu cần chỉ trên hình |
+|---|---|
+| 45 giây | Đặt cùng điểm nhìn trước cho HB và NAG. Chỉ ra hai nơi tính gradient. Mỗi bước NAG thường cần thêm một gradient vì nhóm đo điều kiện dừng tại nghiệm hiện tại. |
+| 60 giây | Trên bản đồ E8, đi theo hàng $\beta=0.9$. Chỉ ra $[1.3,1.4]$ chứa 1.357. Giải thích tại sao tăng quán tính làm biên NAG hẹp lại qua hệ số $1+2\beta$ trong $p(-1)$. |
+| 50 giây | Trên P3, Hessian thay đổi theo nghiệm. Phân biệt $L_g$ với độ cong tại nghiệm và giải thích vì sao chưa đạt dung sai có thể là dao động hữu hạn. |
+| 75 giây | Trình bày E10 từ $(1,1)$. Với $\alpha L=1.6$, thành phần $(-1.5)^k$ đảo dấu và tăng. Dấu hiệu thực nghiệm là độ dốc dương của log sai số. HB đạt dung sai ở vòng 212, sau giới hạn hiển thị 200 vòng. |
+| 70 giây | Dùng E9 và bảng quyết định để giải thích khi nào đổi lựa chọn. Từ $\kappa=10$ sang 100, phương pháp nhanh nhất đổi từ GD sang NAG sau chọn bước. Dữ liệu chưa xác định điểm chuyển chính xác. Kết thúc bằng chi phí biết $L$ trong E11. |
+
+**Câu hỏi về phương án của TV2.** Vì sao Heavy-ball vẫn ổn định trong E10? Tại $r=-1$, đa thức HB nhận giá trị $2(1+\beta)-\alpha\lambda_i$, vẫn dương trên cả hai hướng. Với $\beta=0.9$, biên HB là 3.8 theo trục $\alpha L$, lớn hơn 1.6. Dù ổn định, HB vẫn cần nhiều vòng hơn GD trong ví dụ này.
+
+**Tái lập phần TV3.** Tại thư mục gốc, chạy `python -m src.experiments.nag_stability --config config.yaml --benchmark`. Bỏ `--benchmark` nếu chỉ cần E8–E11. Hàm `run_all_nag_experiments(config, output_dir)` trả `ket_qua_rows` cho chương trình chung. Khi ghép, mỗi run_id chỉ xuất hiện một lần. Các tệp `nag_runs.csv` và `complexity_runs.csv` có cùng bảy cột. Mã phương án theo người phụ trách trong cấu hình, mã E8–E11 theo thí nghiệm do TV3 thực hiện.
+
+**Giao thức đo.** E8 và khâu chọn bước E9 chạy một lượt mỗi seed. E9 đánh giá, E10 và E11 dùng thời gian trung vị của ba lượt sau một lượt khởi động. Thử bước từ lưới GD trên năm seed liên tiếp bắt đầu từ `step_tuning`, giữ $\beta=0.9$ cho hai phương pháp quán tính. Nếu bằng tỷ lệ đạt và số vòng trung vị, chọn bước nhỏ hơn. Giao thức cùng bước dùng $\alpha L=1$. Với trần 11 lần gọi gradient, lấy điểm cuối có thể đánh giá trong ngân sách, kể cả gradient kiểm tra dừng. NAG dùng 10 vì điểm kế tiếp cần thêm hai lần gọi. E9 ghi quỹ đạo theo số vòng và thời gian, lấy điểm đã tính được ở hạn 2 ms. E11 dùng $\kappa=1$, GD bắt đầu với $1/L$ và Armijo với $2/L$.

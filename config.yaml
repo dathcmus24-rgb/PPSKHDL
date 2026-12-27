@@ -74,6 +74,9 @@ optimizers:
   gd:
     owner_key: "TV1"
     alpha_L_grid: [0.1, 0.5, 1.0, 1.5, 1.9, 1.99, 2.0, 2.01, 2.1, 3.0]
+    boundary_band: 0.1
+    local_start_radius: 1.0e-3
+
 
   backtracking:
     owner_key: "TV1"
@@ -110,6 +113,21 @@ optimizers:
     epsilon_grid: [1.0e-12, 1.0e-8, 1.0e-4, 1.0e-2]
 
 experiments:
+  tv3:
+    ridge_cases: [[1.0, 0.0], [1.0, 0.9]]  # (thang đo, tương quan)
+    logistic_cases: [[1.0, 0.0], [10.0, 0.9]]
+    logistic_betas: [0.0, 0.5, 0.9]
+    logistic_alpha_L: [0.5, 1.5, 1.6, 1.7, 2.2, 2.5, 3.5, 4.5, 6.0]
+    checks_alpha_L:
+      gd: [1.999, 2.0, 2.001]
+      heavy_ball: [3.799, 3.8, 3.801]
+    shared_alpha_L: 1.0
+    gradient_budget: 11
+    time_budget_ms: 2.0
+    e11_kappa: 1.0
+    e11_gd_alpha_L: 1.0
+    e11_armijo_alpha_L: 2.0
+
   counterexample_e10:                    # Thí nghiệm nghịch bắt buộc (Mục 1.3 & T2) — TV3 chủ trì
     eigenvalues: [1.0, 10.0]             # f(x) = 0.5 * (x_1^2 + 10 * x_2^2), L = 10
     beta: 0.9

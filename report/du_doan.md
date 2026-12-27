@@ -14,7 +14,7 @@
 
 | Dạng bài toán / Đặc tính số học đo được | Phương án dự đoán tốt nhất | Phương án dự đoán thất bại / kém hiệu quả | Cơ sở cơ chế số học của dự đoán |
 | :--- | :--- | :--- | :--- |
-| **D1:** Bài toán trơn, điều kiện tốt ($\kappa \le 10$), biết trước hoặc ước lượng rẻ hằng số $L$ | **GD bước cố định** ($\alpha \approx 1/L$ hoặc $2/(L+\mu)$) | **Armijo Backtracking** (chậm về thời gian mỗi vòng do tốn thêm lời gọi $f$) | Khi $\kappa$ nhỏ, thung lũng gần tròn nên GD hội tụ rất ít bước mà mỗi bước chỉ tốn đúng 1 lần tính $\nabla f$. |
+| **D1:** Bài toán trơn, điều kiện tốt ($\kappa \le 10$), biết trước hoặc ước lượng rẻ hằng số $L$ | **GD bước cố định** ($\alpha \approx \frac{1}{L}$ hoặc $\alpha = \frac{2}{L+\mu}$) | **Armijo Backtracking** (chậm về thời gian mỗi vòng do tốn thêm lời gọi $f$) | Khi $\kappa$ nhỏ, thung lũng gần tròn nên GD hội tụ rất ít bước mà mỗi bước chỉ tốn đúng 1 lần tính $\nabla f$. |
 | **D2:** Thung lũng hẹp ($\kappa \in [10^2, 10^3]$), thang đo đồng đều hoặc tương quan chéo, chọn $(\alpha, \beta)$ bên trong miền ổn định | **Heavy-ball Momentum** / **Nesterov (NAG)** | **GD bước cố định** (dao động ngang qua lại hai vách, số vòng tỉ lệ với $\kappa$) | Số hạng quán tính triệt tiêu thành phần gradient đổi dấu vuông góc đáy thung lũng và cộng dồn thành phần cùng dấu dọc đáy ($\propto \sqrt{\kappa}$). |
 | **D3:** Bước học lớn gần biên ổn định ($\frac{2(1+\beta)}{1+2\beta} < \alpha L < 2$) với $\beta$ cao (ví dụ $\beta = 0.9, \alpha L = 1.6$) | **GD** và **Heavy-ball** vẫn ổn định | **Nesterov (NAG)** mất ổn định / phân kỳ (*Thí nghiệm nghịch E10*) | NAG đánh giá gradient tại điểm đẩy trước $y_k$ nên khuếch đại dao động ở hướng riêng lớn nhất $\lambda_{\max}$, làm biên ổn định thu hẹp dưới $2/L$. |
 | **D4:** Chênh lệch thang đo đặc trưng lớn dọc theo các trục tọa độ ($1 : 100$), không biết trước $L$ | **Adam** (hoặc **Backtracking** khi cần độ chính xác cực cao gần nghiệm) | **GD / HB / NAG** với bước học mặc định chưa hiệu chỉnh theo $L$ | Adam chuẩn hóa từng tọa độ bằng $\sqrt{\hat{v}_t} + \varepsilon$, làm tròn lại thung lũng dọc trục mà không cần biết $L$ toàn cục. |
@@ -25,9 +25,36 @@
 ## 2. Dự đoán chi tiết theo từng thành viên phụ trách
 
 ### 2.1. Phần dự đoán của TV1 — GD bước cố định & Armijo Backtracking
-- **Về ngưỡng phân kỳ $2/L$ trên P1 (Quadratic) và P2 (Ridge):** `[TV1 ghi dự đoán cụ thể về độ khớp của khoảng ngưỡng thực nghiệm so với 2/L, hành vi tại đúng alpha = 2/L và vai trò độc lập của L so với kappa]`
-- **Về ngưỡng trên P3 (Logistic):** `[TV1 ghi dự đoán: ngưỡng thực nghiệm sẽ lớn hơn cận toàn cục 2/L_global bao nhiêu và vì sao độ cong giảm khi rời xa z = 0]`
-- **Về chi phí Armijo Backtracking (E3):** `[TV1 ghi dự đoán về số lần gọi hàm f tăng thêm mỗi vòng khi alpha_0 * L rất lớn]`
+
+#### H1.1. Ngưỡng phân kỳ của GD trên P1 và P2 (E1)
+
+Trên P1 Quadratic và P2 Ridge, dự đoán khoảng ngưỡng thực nghiệm là $[1.99/L, 2.01/L]$, có trung điểm trùng với ngưỡng lý thuyết $2/L$. Cả hai bài toán đều có Hessian không đổi. Sau mỗi bước GD, thành phần sai số theo hướng ứng với trị riêng lớn nhất $L$ được nhân với $1-\alpha L$.
+
+Nếu thành phần này ban đầu khác 0, dự đoán ba trường hợp sau.
+
+- Với $\alpha L=1.99$, sai số theo hướng này đổi dấu và giảm 1% về biên độ sau mỗi bước.
+- Với $\alpha L=2$, biên độ giữ nguyên nên nghiệm lặp tiếp tục dao động dù giá trị hàm mục tiêu có thể gần như đứng yên.
+- Với $\alpha L=2.01$, biên độ tăng 1% sau mỗi bước và GD dần phân kỳ.
+
+#### H1.2. Ngưỡng ổn định trên P3 Logistic (E1)
+
+Khi khởi tạo gần nghiệm tham chiếu, dự đoán ngưỡng ổn định của GD gần $2/L_{\mathrm{local}}$ và có thể cao hơn mốc toàn cục $2/L_{\mathrm{global}}$. Nguyên nhân là độ cong của hàm Logistic thay đổi theo vị trí. Trọng số $p_i(1-p_i)$ đạt cực đại $1/4$ khi $z_i=0$ và giảm khi $|z_i|$ tăng.
+
+Chẳng hạn, nếu độ cong lớn nhất tại nghiệm bằng 80% độ cong lớn nhất toàn cục, ngưỡng dự kiến cao hơn mốc toàn cục khoảng 25%. Để kiểm chứng, nhóm sẽ so sánh trung điểm khoảng ngưỡng đo được với cả hai mốc trên từng seed. Dự đoán này chỉ áp dụng cho các điểm khởi tạo gần nghiệm đã chọn.
+
+#### H1.3. Ảnh hưởng của $L$ và $\kappa$ trên P1 (E2)
+
+**E2a — Giữ $L=10$, thay đổi $\kappa$.** Khi tăng $\kappa$ từ 1 lên 1000, dự đoán ngưỡng phân kỳ vẫn là $0.2$ nhưng GD cần nhiều vòng hơn để đạt cùng dung sai. Với $\alpha=1/L$, hệ số co theo hướng có độ cong nhỏ nhất là $1-1/\kappa$. Khi $\kappa=1000$, sau 2.000 bước, thành phần sai số theo hướng này vẫn còn khoảng $0.999^{2000}\approx 13.5\%$ biên độ ban đầu. Vì vậy, GD có thể vẫn đang tiến về nghiệm nhưng chưa đạt dung sai khi hết số vòng cho phép.
+
+**E2b — Giữ $\kappa=10$, thay đổi $L$.** Với $L$ lần lượt bằng $1, 10, 100, 1000$, dự đoán ngưỡng bước học tương ứng là $2, 0.2, 0.02, 0.002$. Khi so sánh trên trục $\alpha L$, cả bốn ngưỡng dự kiến đều gần 2.
+
+#### H1.4. Chi phí dò lùi Armijo (E3)
+
+Với $\alpha_0L=1$, dự đoán Armijo chấp nhận ngay bước thử đầu tiên và cần cùng số vòng lặp như GD bước cố định $\alpha=1/L$. Tuy nhiên, theo cách đếm của chương trình, Armijo phải gọi thêm một lần $f$ mỗi vòng để kiểm tra mức giảm tại điểm thử.
+
+Với $\alpha_0L=100$, $c=10^{-4}$ và $\tau=0.5$, mỗi lần dò lùi làm bước học giảm một nửa. Sau 6 lần co, $\alpha L=100/2^6=1.5625$, thỏa điều kiện đủ $\alpha L\leq 2(1-c)$ trong số học chính xác. Do đó, mỗi vòng có thể cần thêm tới 7 lần gọi $f$, kể cả lần thử được chấp nhận. Nếu độ cong theo hướng gradient nhỏ, Armijo có thể chấp nhận sớm hơn.
+
+**Cách kiểm chứng.** Với E1 và E2, đối chiếu khoảng ngưỡng, trạng thái, số vòng lặp và sai số cuối trong `thresholds_gd.csv` trên 5 seed. Với E3, dùng `backtracking_cost.csv` để so sánh số lần co bước, số lần gọi hàm và thời gian mỗi vòng. Trên các cặp cùng hội tụ, so sánh thêm tổng thời gian đạt dung sai để đánh giá liệu việc giảm số vòng lặp có bù được chi phí dò lùi hay không.
 
 ### 2.2. Phần dự đoán của TV2 — Heavy-ball Momentum
 
@@ -57,8 +84,10 @@
 - **Cách kiểm chứng:** ước lượng độ dốc hồi quy `log-log` theo $\log(md)$ kèm $R^2$ trên `results/complexity.csv` và `results/figures/complexity_loglog.png`.
 
 ### 2.3. Phần dự đoán của TV3 — Nesterov Accelerated Gradient (NAG)
-- **Về biên ổn định thu hẹp $\alpha L < \frac{2(1+\beta)}{1+2\beta}$:** `[TV3 ghi dự đoán sự đối lập giữa miền ổn định của NAG và Heavy-ball khi beta tăng từ 0 lên 0.99]`
-- **Về thí nghiệm nghịch E10:** `[TV3 ghi dự đoán cụ thể cho f(x)=0.5(x_1^2+10x_2^2), alpha=0.16, beta=0.9: trạng thái và tốc độ bùng nổ/co của từng thuật toán]`
+
+**H3.1 — E8 và E9.** Khi $\beta$ tăng từ 0 đến 0.99, biên $\alpha L$ của NAG giảm từ 2 xuống $3.98/2.98\approx1.336$, còn Heavy-ball tăng từ 2 lên 3.98. Trên P1 và P2, dự kiến khoảng chuyển từ co sang phân kỳ chứa biên NAG nếu lưới phân giải được hai phía. Trên P3, dự kiến mốc theo Hessian cục bộ cao hơn mốc dùng cận toàn cục. Với P1, $\kappa=100$, dự kiến NAG cần ít vòng và ít thời gian hơn GD sau khi mỗi phương pháp thử cùng số bước học trên hạt giống riêng. Lợi thế thời gian có thể mất nếu chi phí gradient bổ sung lớn.
+
+**H3.2 — E10 và E11.** Với $f=(x_1^2+10x_2^2)/2$, $\alpha=0.16$, $\beta=0.9$, $x_0=(1,1)$, GD co tiệm cận theo $0.84^k$, Heavy-ball có bao dao động theo $(\sqrt{0.9})^k$, NAG đổi dấu và tăng theo $1.5^k$ trên hướng thứ hai. Đây là suy luận từ phương trình đặc trưng. Trạng thái E10 đã được kiểm tra trong test đơn vị trước khi ghi phần này. Với $\kappa=1$ và biết $L$, dự kiến GD bước $1/L$ đạt dung sai sau một vòng và nhanh hơn Armijo khởi đầu ở $2/L$.
 
 ### 2.4. Phần dự đoán của TV4 — Adam, Sai số số học & Bất định thống kê
 
