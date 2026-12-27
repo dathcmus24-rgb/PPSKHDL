@@ -402,12 +402,14 @@ def test_adam_no_extra_evaluations(adam):
     loss = problem.loss(x0)
     grad = problem.grad(x0)
 
-    adam.step(
+    result = adam.step(
         problem,
         x0,
         grad,
         loss,
     )
+    assert result.failure_reason is None
+    assert result.x_next is not None
 
     assert problem.function_calls == 1
     assert problem.gradient_calls == 1
