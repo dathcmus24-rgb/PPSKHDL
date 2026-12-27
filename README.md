@@ -23,10 +23,19 @@ Khoa Toán — Tin học, Trường Đại học Khoa học Tự nhiên, ĐHQG-H
 
 ## 3. Cách cài đặt
 
-Yêu cầu Python $\ge 3.12$ (Khuyến nghị dùng Python 3.13 vì đã kiểm chứng đầy đủ trên Python 3.13.7; `numpy==2.5.1` và `scipy==1.18.1` yêu cầu Python $\ge 3.12$). Từ thư mục gốc , tạo môi trường và cài đặt đúng các gói trong `requirements.txt`:
+Yêu cầu Python $\ge 3.12$ (khuyến nghị dùng Python 3.13 vì đã kiểm chứng đầy đủ trên Python 3.13.7; `numpy==2.5.1` và `scipy==1.18.1` yêu cầu Python $\ge 3.12$). Từ thư mục gốc `doan-B3-Nhom10/`, tạo môi trường ảo `venv`, kích hoạt và cài đặt đúng các gói trong `requirements.txt`:
 
 ```bash
-pip install -r requirements.txt
+# Tạo môi trường ảo
+python -m venv .venv
+
+# Kích hoạt trên Windows (PowerShell)
+.\.venv\Scripts\Activate.ps1
+# Hoặc kích hoạt trên Linux / macOS
+# source .venv/bin/activate
+
+# Cài đặt thư viện
+python -m pip install -r requirements.txt
 ```
 
 ---
