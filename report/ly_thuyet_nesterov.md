@@ -63,7 +63,7 @@ Tại biên, nghiệm $-1$ tạo thành phần đổi dấu không tắt nếu �
 
 ## 3. Thiết kế toán học cho Thí nghiệm nghịch E10 và bài toán Logistic P3
 
-Chọn $0<\beta<1$ để $B(\beta)<2<2(1+\beta)$. Khi $B(\beta)/L<\alpha<2/L$, chỉ NAG vượt biên trong ba phương pháp. Với $A=\operatorname{diag}(1,10)$, $\beta=0.9$, ba ngưỡng NAG, GD, Heavy-ball lần lượt là $3.8/28$, $0.2$, $0.38$. Chọn $\alpha=0.16$ và $x_{-1}=x_0=(1,1)^\top$ để kích thích cả hai hướng.
+Chọn $0<\beta<1$ để $B(\beta)<2<2(1+\beta)$. Khi $B(\beta)/L<\alpha<2/L$, chỉ NAG vượt biên trong ba phương pháp. Với $A=\mathrm{diag}(1,10)$, $\beta=0.9$, ba ngưỡng NAG, GD, Heavy-ball lần lượt là $3.8/28$, $0.2$, $0.38$. Chọn $\alpha=0.16$ và $x_{-1}=x_0=(1,1)^\top$ để kích thích cả hai hướng.
 
 GD nhân từng tọa độ với $0.84$ và $-0.6$. Với Heavy-ball, $r^2-(1+\beta-\alpha\lambda_i)r+\beta=0$ có hai nghiệm phức liên hợp trên mỗi hướng nên bao sai số co theo $(\sqrt{0.9})^k$. Với NAG trên hướng thứ hai, $p(r)=r^2+1.14r-0.54=(r+1.5)(r-0.36)$. Từ $u_0=1$, $u_1=-0.6$, suy ra $u_k=(16/31)(-1.5)^k+(15/31)(0.36)^k$. Hệ số của nghiệm gây phân kỳ khác 0. E10 kiểm tra rủi ro dùng chung bước học, còn E9 cho phép từng thuật toán tự chọn bước với cùng ngân sách.
 
@@ -99,7 +99,7 @@ Mỗi phần tử của residual ứng với một mẫu. Nhân với $X^\top$ g
 
 $$
 H(w)=\frac1m X^\top D(w)X+\lambda I,\qquad
-D(w)=\operatorname{diag}\big(\ell_i''(z_i)\big).
+D(w)=\mathrm{diag}\big(\ell_i''(z_i)\big).
 $$
 
 ### 3.2. Nghiệm tham chiếu và cận sai số
