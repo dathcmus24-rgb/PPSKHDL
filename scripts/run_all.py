@@ -95,110 +95,129 @@ def timed_run(
 def run_team_experiments(
     config: dict,
     stage: Path,
-    include_all: bool,
+    include_all: bool = True,
+    preview: bool = False,
 ) -> list[list[dict]]:
-    """Chay cac thuc nghiem cua TV1, TV2 va TV3."""
+    """Chay cac thuc nghiem cua bon thanh vien."""
 
-    from src.experiments.gd_threshold import (
-        run_gd_threshold,
-    )
-
-    from src.experiments.backtracking_cost import (
-        run_backtracking_cost,
-    )
-
-    from src.experiments.hb_stability import (
-        run_all_hb_experiments,
-    )
-
-    from src.experiments.complexity import (
-        run_all_complexity_experiments,
-    )
-
-    from src.experiments.nag_stability import (
-        run_all_nag_experiments,
+    from src.experiments.tv4_pipeline import (
+        run_tv4_pipeline,
     )
 
     batches = []
 
-    # Chuyen duong dan TV1 sang thu muc tam
+    if not preview:
 
-    effective = deepcopy(config)
-
-    relative_stage = stage.relative_to(ROOT)
-
-    effective["paths"]["results_dir"] = (
-        relative_stage.as_posix()
-    )
-
-    effective["paths"]["figures_dir"] = (
-        relative_stage / "figures"
-    ).as_posix()
-
-    effective["paths"]["main_csv"] = (
-        relative_stage / "ket_qua.csv"
-    ).as_posix()
-
-    # TV1
-
-    if include_all:
-
-        gd_rows = timed_run(
-            "TV1 - GD threshold",
+        from src.experiments.gd_threshold import (
             run_gd_threshold,
-            effective,
         )
 
-        batches.append(gd_rows)
-
-        armijo_rows = timed_run(
-            "TV1 - Armijo cost",
+        from src.experiments.backtracking_cost import (
             run_backtracking_cost,
-            effective,
         )
 
-        batches.append(armijo_rows)
+        from src.experiments.hb_stability import (
+            run_all_hb_experiments,
+        )
 
-    # TV2
+        from src.experiments.complexity import (
+            run_all_complexity_experiments,
+        )
 
-    hb = timed_run(
-        "TV2 - Heavy Ball",
-        run_all_hb_experiments,
-        config,
-        stage,
-        write_ket_qua=False,
-    )
-
-    batches.append(hb["ket_qua_rows"])
-
-    complexity = timed_run(
-        "TV2 - Complexity benchmark",
-        run_all_complexity_experiments,
-        config,
-        stage,
-        include_extended=False,
-        write_ket_qua=False,
-    )
-
-    batches.append(complexity["ket_qua_rows"])
-
-    # TV3
-
-    if include_all:
-
-        nag = timed_run(
-            "TV3 - Nesterov and counterexamples",
+        from src.experiments.nag_stability import (
             run_all_nag_experiments,
+        )
+
+        # Chuyen duong dan TV1 sang thu muc tam
+
+        effective = deepcopy(config)
+
+        relative_stage = stage.relative_to(ROOT)
+
+        effective["paths"]["results_dir"] = (
+            relative_stage.as_posix()
+        )
+
+        effective["paths"]["figures_dir"] = (
+            relative_stage / "figures"
+        ).as_posix()
+
+        effective["paths"]["main_csv"] = (
+            relative_stage / "ket_qua.csv"
+        ).as_posix()
+
+        # TV1
+
+        if include_all:
+
+            gd_rows = timed_run(
+                "TV1 - GD threshold",
+                run_gd_threshold,
+                effective,
+            )
+
+            batches.append(gd_rows)
+
+            armijo_rows = timed_run(
+                "TV1 - Armijo cost",
+                run_backtracking_cost,
+                effective,
+            )
+
+            batches.append(armijo_rows)
+
+        # TV2
+
+        hb = timed_run(
+            "TV2 - Heavy Ball",
+            run_all_hb_experiments,
             config,
             stage,
+            write_ket_qua=False,
         )
 
-        batches.append(nag["ket_qua_rows"])
+        batches.append(hb["ket_qua_rows"])
+
+        complexity = timed_run(
+            "TV2 - Complexity benchmark",
+            run_all_complexity_experiments,
+            config,
+            stage,
+            include_extended=False,
+            write_ket_qua=False,
+        )
+
+        batches.append(complexity["ket_qua_rows"])
+
+        # TV3
+
+        if include_all:
+
+            nag = timed_run(
+                "TV3 - Nesterov and counterexamples",
+                run_all_nag_experiments,
+                config,
+                stage,
+            )
+
+            batches.append(nag["ket_qua_rows"])
+
+    # TV4
+
+    tv4 = timed_run(
+        "TV4 - Adam, precision and uncertainty",
+        run_tv4_pipeline,
+        config,
+        stage,
+    )
+
+    batches.append(tv4["ket_qua_rows"])
 
     return batches
 
 
 def main() -> None:
+    """Dieu phoi toan bo quy trinh thuc nghiem cua nhom."""
 
     parser = argparse.ArgumentParser()
 
@@ -234,10 +253,6 @@ def main() -> None:
     from src.aggregation import (
         validate_relative_paths,
         write_aggregated_results,
-    )
-
-    from src.experiments.tv4_pipeline import (
-        run_tv4_pipeline,
     )
 
     from src.experiments.group_reporting import (
@@ -295,30 +310,14 @@ def main() -> None:
 
         stage = Path(temp)
 
-        # TV4
+        # Chay thuc nghiem cua bon thanh vien
 
-        tv4 = timed_run(
-            "TV4 - Adam, precision and uncertainty",
-            run_tv4_pipeline,
-            config,
-            stage,
+        batches = run_team_experiments(
+            config=config,
+            stage=stage,
+            include_all=not args.available,
+            preview=args.preview,
         )
-
-        batches = [
-            tv4["ket_qua_rows"]
-        ]
-
-        # Cac thanh vien con lai
-
-        if not args.preview:
-
-            batches.extend(
-                run_team_experiments(
-                    config,
-                    stage,
-                    include_all=not args.available,
-                )
-            )
 
         # Tong hop du lieu chung
 
