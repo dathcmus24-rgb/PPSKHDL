@@ -43,6 +43,10 @@ python scripts/run_all.py --config config.yaml
 pytest -q
 ```
 
+**Chạy lại bằng Sổ tay Jupyter (`Nhom10_DoAn.ipynb`):**
+- Mở `Nhom10_DoAn.ipynb` tại thư mục gốc `doan-B3-Nhom10/`, chọn kernel môi trường đã cài `requirements.txt`, rồi chọn **Restart Kernel and Run All**.
+- **Phân biệt với `scripts/run_all.py`:** `scripts/run_all.py` tái lập bộ số liệu báo cáo đầy đủ trong `results/` (`10.455` dòng, `42` tệp). `Nhom10_DoAn.ipynb` chạy lại độc lập từ đầu đến cuối trong thư mục tạm (không làm thay đổi `results/`), dùng cùng mã nguồn và hạt giống cố định từ `config.yaml` với lưới tham số rút gọn được liệt kê tường minh ở Ô 3 (`3.880` dòng, dưới 15 phút).
+
 ---
 
 ## 5. Thời gian chạy đã đo
@@ -50,6 +54,7 @@ pytest -q
 - **Cấu hình máy đo (mốc chung toàn nhóm):** `AMD Ryzen 7 8845HS, 32 GB RAM (31.3 GB khả dụng), Microsoft Windows 11 Home, Python 3.13.7, blas_threads=1`
 - **Thời gian chạy `python scripts/run_all.py --config config.yaml`:** `6 phút 38.5 giây (398.52 s)` — sinh đồng bộ `42` tệp kết quả (`28` tệp `.csv` với `10.455` dòng trong `results/ket_qua.csv`, `4.964` dòng trong `results/confidence_intervals.csv`, và `14` đồ thị `.png` trong `results/figures/`), đạt yêu cầu `< 15 phút` CPU.
 - **Thời gian chạy `pytest -q`:** `29.77 giây` (`318 passed`, `0` lỗi; đạt yêu cầu `< 3 phút`).
+- **Thời gian chạy `Nhom10_DoAn.ipynb` (Restart Kernel and Run All, lưới rút gọn):** `2 phút 58.6 giây (178.61 s)` *(kiểm thử trên Windows AMD64, Python 3.12.10, `blas_threads=1`; đạt yêu cầu `< 15 phút`)*.
 - **Kiểm chứng tái lập:** 2 lần chạy độc lập `run_all.py` khớp tuyệt đối `10.455/10.455` dòng trên mọi cột xác định (`assert_reproducible` đạt).
 
 ---
@@ -59,7 +64,10 @@ pytest -q
 - `numpy==2.5.1`: đại số tuyến tính, sinh dữ liệu tất định (`np.random.default_rng`), phân rã trị riêng (`np.linalg.eigvalsh`).
 - `scipy==1.18.1`: nghiệm đối chứng bình phương tối tiểu mở rộng (`scipy.linalg.lstsq`) cho `P2 Ridge` và nghiệm tham chiếu `L-BFGS-B` (`scipy.optimize.minimize`) cho `P3 Logistic`.
 - `matplotlib==3.11.2`: xuất đồ thị `.png` vào `results/figures/`.
+- `pandas==3.1.1`: hiển thị và tổng hợp bảng số liệu trong sổ tay `Nhom10_DoAn.ipynb`.
 - `PyYAML==6.0.2`: đọc tham số từ `config.yaml`.
+- `threadpoolctl==3.8.0`: cố định 1 luồng BLAS (`limits=1`) trong kernel Jupyter khi chạy `Nhom10_DoAn.ipynb`.
+- `ipykernel==7.4.0`: nhân thực thi Jupyter cho sổ tay `Nhom10_DoAn.ipynb`.
 - `pytest==8.3.4`: kiểm thử tính xác định, sai số, tính chất toán học và phát hiện lỗi đo.
 - *Nguồn cài đặt 5 phương án tối ưu:* cài đặt tường minh trong `src/optimizers/` bám sát công thức Bài 6 & Bài 7 để kiểm soát chính xác bộ đếm lần gọi $f$, $\nabla f$ và trạng thái hội tụ/phân kỳ.
 
