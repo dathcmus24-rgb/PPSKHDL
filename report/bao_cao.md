@@ -452,6 +452,21 @@ Với GD, $N$ tăng 64 lần nhưng thời gian chỉ tăng 3.25 lần. Nếu $t
 
 *Nguồn: `complexity.csv`, time_per_iteration; `complexity_summary.csv`, metric=time_per_iteration, slope_vs_md và r_squared_vs_md.*
 
+Với cùng kích thước và cùng điểm khởi tạo ứng với seed $s$, đặt $R_s=t_{\mathrm{HB},s}/t_{\mathrm{GD},s}$, trong đó $t$ là thời gian mỗi vòng. Nhóm tính trung vị và các tứ phân vị trên năm tỷ số. Cột cuối đếm số cặp có $\lvert R_s-1\rvert<0.10$. Nhóm tính $\mathrm{IQR}=Q_3-Q_1$ trước khi làm tròn.
+
+**Bảng 8a.** Tỷ số thời gian mỗi vòng HB/GD theo năm seed ghép cặp.
+
+| Kích thước $m \times d$ | Trung vị | [Q1, Q3] | IQR | Chênh dưới 10% |
+|---|---:|---:|---:|---:|
+| 256 × 16 | 1.237 | [1.222, 1.243] | 0.021 | 1/5 |
+| 512 × 32 | 1.210 | [1.206, 1.218] | 0.012 | 0/5 |
+| 1024 × 64 | 1.159 | [1.151, 1.161] | 0.010 | 0/5 |
+| 2048 × 128 | 1.078 | [1.061, 1.079] | 0.018 | 4/5 |
+
+Ở kích thước lớn nhất, HB chậm hơn GD khoảng 7.77% theo trung vị ghép cặp. Bốn trong năm cặp có chênh lệch dưới 10%. Riêng seed 44 có tỷ số 1.492. Chia hai trung vị riêng trong Bảng 8 sẽ làm mất thông tin ghép cặp theo điểm đầu.
+
+*Nguồn: `complexity.csv`, cột `time_per_iteration`, ghép theo `m`, `d` và `init_seed`.*
+
 ### 4.3. Độ phức tạp bộ nhớ (T4)
 
 Mỗi phương pháp lưu vector tham số và gradient có kích thước $d$. GD không cần trạng thái quán tính; HB và NAG lưu thêm một vector, Adam lưu hai mômen. Khi dùng ma trận đặc, dữ liệu P1 có bậc bộ nhớ $\Theta(d^2)$; P2 và P3 có $\Theta(md+m)$ cho ma trận đặc trưng và vector đáp ứng, còn trạng thái và vùng làm việc theo vector có bậc $\Theta(m+d)$.
@@ -550,7 +565,7 @@ Trên P3, hạt giống chọn bước 101 cho sai số $3.09\times 10^{-4}$ khi
 
 Trong E15, cả năm phương pháp đều hết 2 000 vòng trên P3. Vì vậy kết quả ở cột cuối chỉ cho biết chất lượng nghiệm khi dừng sớm. Nó chưa xác định phương pháp nào sẽ đạt dung sai trước nếu tiếp tục chạy.
 
-*Nguồn: `adam_trials.csv`, E15, trung vị budget_error theo family và method; `adam_tuning.csv`, E15, P3 và Adam cho phép chọn bước.*
+*Nguồn: `adam_trials.csv`, E15, trung vị budget_error theo family và method; `adam_tuning.csv`, `experiment=E15_tuning`, `family=P3`, `method=adam` cho phép chọn bước.*
 
 ### Độ phân tán chi phí E15 trên ba họ bài toán
 
@@ -647,7 +662,7 @@ $$
 
 | Cấu hình | Đạt | $\bar{D}$ | Student 95% | Bootstrap 95% |
 | --- | --- | --- | --- | --- |
-| P1 chéo, $\kappa=100$ | 5 và 5 | $-9.21$ | $[-11.26,-7.17]$ | $[-10.56,-7.97]$ |
+| P1 chéo, $\kappa=100$ | 5 và 5 | $-9.21$ | $[-11.26,-7.17]$ | $[-10.55,-7.97]$ |
 | P2, thang $1:100$ | 5 và 0 | $-58.50$ | $[-59.98,-57.01]$ | $[-59.41,-57.58]$ |
 | P3, thang $1:100$ | 0 và 0 | $29.55$ | $[28.81,30.29]$ | $[29.11,30.05]$ |
 
@@ -685,7 +700,7 @@ Trên P1 chéo ở E15, tất cả phương pháp đều đạt dung sai. Có th
 
 Dùng số liệu chưa làm tròn, ta được $\bar{D}=-9.211$ ms và $s_D=1.646$ ms. Sai số chuẩn là $1.646/\sqrt{5}\approx 0.736$ ms. Nửa độ rộng của khoảng Student là khoảng $2.044$ ms. Cộng và trừ lượng này cho khoảng $[-11.256,-7.167]$ ms.
 
-Nếu lấy hiệu hai trung vị thì kết quả chỉ còn $11.138-20.101=-8.963$ ms. Con số này mô tả hai phân phối riêng lẻ. Muốn ước lượng hiệu trung bình trên cùng điểm đầu, cần trừ theo từng cặp trước khi tính trung bình.
+Tính từ số liệu chưa làm tròn, hiệu hai trung vị riêng của Adam và GD là $-8.964$ ms. Con số này mô tả hai phân phối riêng lẻ. Muốn ước lượng hiệu trung bình trên cùng điểm đầu, cần trừ theo từng cặp trước khi tính trung bình.
 
 
 
@@ -704,13 +719,34 @@ Adam nhanh hơn GD và Armijo, nhưng chậm hơn hai phương pháp quán tính
 
 *Nguồn: `adam_trials.csv`, E15 P1, ghép seed và method; `paired_comparison.csv` (metric=elapsed_time_s).*
 
+### 7.4. Bất định của phép đo bộ nhớ
+
+Trên P1 của E3, $L=10$ và $\kappa=10$. Mỗi khoảng tin cậy ước lượng trung bình bộ nhớ đỉnh của bộ chạy qua năm điểm đầu. Các lượt không đo được để trống và loại khỏi phép tính.
+
+**Bảng 20.** Bộ nhớ đỉnh của bộ chạy và khoảng tin cậy 95% (byte).
+
+| Phương pháp | Trung bình | Student 95% | Bootstrap 95% |
+|---|---:|---:|---:|
+| GD ($\alpha L=1$) | 23 990.2 | [22 296.4, 25 684.0] | [23 062.2, 25 174.2] |
+| Armijo ($\alpha_0 L=2$) | 12 262.4 | [11 469.0, 13 055.8] | [11 795.2, 12 793.6] |
+
+Armijo dùng ít vòng hơn GD (trung vị 49 so với 101). Lịch sử ngắn hơn có thể góp phần làm giảm đỉnh bộ nhớ. Kết quả này chưa đủ để kết luận trạng thái nội tại của Armijo có bậc bộ nhớ thấp hơn GD.
+
+*Nguồn: `confidence_intervals.csv`, E3, P1, `memory_bytes`, $n=5$.*
+
 ## 8. Hạn chế, dự đoán sai và điều sẽ làm khác
 
 ### 8.1. Đối chiếu với dự đoán trước thực nghiệm
 
 **Biên ổn định.** H1.1, H2.1 và H3.1 trong `du_doan.md` phù hợp với kết quả trên P1 và P2. Với $\beta=0.9$, ba biên lý thuyết chuẩn hóa theo $L$ lần lượt là 1.357 (NAG), 2 (GD), 3.8 (HB). E9 ở $\kappa=100$ cho NAG ít vòng hơn GD; khoảng thời gian quan sát là 7.10–7.97 ms và 12.77–15.20 ms tương ứng.
 
-**Dự đoán D1 cần thu hẹp.** Chi phí mỗi vòng thấp không bảo đảm GD nhanh nhất khi $\kappa\le 10$. E6 tại $\kappa=10$ cho HB Polyak 24 vòng, 0.91 ms, còn GD tối ưu 60 vòng, 1.79 ms. Lợi thế HB phụ thuộc chi phí biết hai đầu phổ.
+**H2.2 và D1.** Trong E7a, HB với $\beta=0.9$ hội tụ còn GD phân kỳ ở cả 30 cặp thử với $\alpha L\in\{2.4,2.8,3.2\}$. Tuy nhiên, sát biên ổn định, HB có thể chậm hơn GD. Với $\kappa=1$, $\alpha=1/L$ và $x_{-1}=x_0$, cả hai đạt nghiệm sau một bước. Trong E6 tại $\kappa=10$, HB Polyak dùng 24 vòng (0.91 ms), GD tối ưu dùng 60 vòng (1.79 ms). D1 cần tính đến cả chi phí xác định hai đầu phổ.
+
+**H2.3 được ủng hộ có điều kiện.** Trên Logistic ở E7b, với $\beta=0.9$ và $\alpha L_{\mathrm{global}}=4.5>3.8$, HB đạt dung sai ở 4/5 điểm đầu khi $(s,\rho)=(1,0)$ và 5/5 khi $(s,\rho)=(10,0.9)$. Mốc ổn định của bài toán bậc hai không xác định biên hội tụ toàn cục trên Logistic. Nhãn *còn co* có thể chỉ phản ánh một pha dao động trong 50 bước cuối.
+
+**H2.4.** Trên Ridge, khi giữ $s=1$ và tăng $\rho$ từ 0 lên 0.9 rồi 0.99, $\kappa$ tăng từ 2.85 lên 249.18 rồi 1 553.70. Khi giữ $\rho=0$ và chọn $s=1,10,100$, các giá trị $\kappa$ tương ứng là 2.85, 106.36 và 10 009.08. Ở mức cuối, HB Polyak hội tụ ở 5/5 điểm đầu với trung vị 1 067 vòng. Cả hai cấu hình GD và HB với $\beta$ cố định đều dùng hết 2 000 vòng mà chưa đạt dung sai. E6 ủng hộ lợi ích của việc điều chỉnh theo phổ nhưng chưa xác lập bậc tiệm cận.
+
+**H2.5 được ủng hộ một phần.** Trong T4, độ dốc thời gian mỗi vòng từ 0.228 đến 0.282 thấp hơn dự đoán 0.6–0.9. HB có $p=0.248$ và $R^2=0.893$. Theo Bảng 8a, chỉ kích thước lớn nhất có trung vị HB/GD chênh dưới 10% so với 1 (trung vị 1.078, IQR 0.018, 4/5 cặp đạt tiêu chí). Nhóm giữ nguyên dự đoán ban đầu. Chi phí cố định có thể che khuất xu hướng $O(md)$.
 
 **Dự đoán D4 chưa đủ để chọn Adam.** Trên Ridge thang $1:100$, E15 cho Adam đạt 5/5. Trên Logistic cùng thang, quy trình chọn bước chọn $0.1$ và đạt 0/5, trong khi $0.01$ đạt 5/5 ở E12. Nên kiểm tra lại các ứng viên tốt nhất với ngân sách dài hơn trên seed chọn bước riêng.
 
