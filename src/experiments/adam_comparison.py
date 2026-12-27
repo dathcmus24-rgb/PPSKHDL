@@ -152,9 +152,6 @@ def run_optimizer_comparison(
         settings["tuning_iterations"]
     )
 
-    tuning_config["runtime"]["warmup_runs"] = 0
-    tuning_config["runtime"]["timing_repeats"] = 1
-
     evaluation_trials = []
     tuning_trials = []
 
@@ -195,6 +192,7 @@ def run_optimizer_comparison(
                     seed=tuning_seed,
                     alpha=alpha,
                     epsilon=epsilon,
+                    measurement_mode="phase_scan",
                 )
 
                 trial.budget_error = error_at_budget(
@@ -224,6 +222,7 @@ def run_optimizer_comparison(
                     seed=seed,
                     alpha=selected.alpha,
                     epsilon=epsilon,
+                    measurement_mode="timing",
                 )
 
                 trial.budget_error = error_at_budget(

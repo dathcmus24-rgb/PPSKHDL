@@ -19,15 +19,10 @@ from src.experiments.tv4_pipeline import (
 
 def test_build_all_cases():
 
-    # Arrange
     config = preview_config(load_config())
-
-    # Act
     cases = build_all_cases(config)
 
-    # Assert
     assert len(cases) == 3
-
     assert {
         case.family
         for case in cases
@@ -35,14 +30,10 @@ def test_build_all_cases():
     
     
 def test_build_optimizer_factories():
-
-    # Arrange
     config = load_config()
 
-    # Act
     factories = build_optimizer_factories(config)
 
-    # Assert
     assert set(factories) == {
         "gd",
         "backtracking",
@@ -57,8 +48,6 @@ def test_build_optimizer_factories():
     
     
 def test_add_iteration_cost():
-
-    # Arrange
     rows = [
         {
             "elapsed_time_s": 4.0,
@@ -69,11 +58,8 @@ def test_add_iteration_cost():
             "iterations": 0,
         },
     ]
-
-    # Act
     result = add_iteration_cost(rows)
 
-    # Assert
     assert result[0]["time_per_iteration_s"] == 0.2
 
     assert result[1]["time_per_iteration_s"] is None
@@ -83,15 +69,12 @@ def test_add_iteration_cost():
     
 def test_preview_config_preserves_original():
 
-    # Arrange
     config = load_config()
 
     original = deepcopy(config)
 
-    # Act
     preview = preview_config(config)
 
-    # Assert
     assert config == original
 
     assert preview["stopping"]["max_iterations"] == 20
@@ -103,10 +86,8 @@ def test_preview_config_preserves_original():
     
 def test_run_tv4_pipeline(tmp_path):
 
-    # Arrange
     config = preview_config(load_config())
 
-    # Act
     result = run_tv4_pipeline(
         config,
         tmp_path,
@@ -119,13 +100,12 @@ def test_run_tv4_pipeline(tmp_path):
         config,
         path,
     )
-
-    # Assert
+    
     assert count == sum(
         result["counts"].values()
     )
 
-    assert count == 104
+    assert count == 96
 
     assert validate_results_csv(path) == count
 
@@ -137,7 +117,7 @@ def test_run_tv4_pipeline(tmp_path):
         "logistic_reference.csv",
         "uncertainty.csv",
         "paired_comparison.csv",
-        "ci_coverage.csv",
+        "coverage_simulation.csv",
         "figures/adam_convergence.png",
         "figures/adam_sensitivity.png",
     ]

@@ -9,15 +9,10 @@ from src.runtime import load_config
 
 from src.optimizers.momentum import HeavyBallMomentum
 
-from src.experiments.adam_common import (
-    build_cases,
-    build_rotation_cases,
-)
-from src.experiments.adam_sensitivity import (
-    run_learning_rate_sensitivity,
-    run_epsilon_sensitivity,
-    run_rotation_comparison,
-)
+from src.experiments.adam_common import build_cases
+
+from src.experiments.adam_sensitivity import run_learning_rate_sensitivity
+
 from src.experiments.adam_comparison import (
     run_optimizer_comparison,
     error_at_budget,
@@ -124,103 +119,6 @@ def test_learning_rate_grid(config, cases):
     )
 
     assert actual == expected
-
-
-# Kiem thu do nhay epsilon (E13)
-
-
-def test_epsilon_grid(config, cases):
-
-    trials = run_epsilon_sensitivity(config, cases[0])
-
-    actual = {
-        trial.epsilon
-        for trial in trials
-    }
-
-    expected = set(
-        config["optimizers"]["adam"]["epsilon_grid"]
-    )
-
-    assert actual == expected
-
-
-def test_epsilon_sensitivity_fixed_alpha(config, cases):
-
-    expected = config["experiments"][
-        "adam_sensitivity"
-    ]["representative_alpha"]
-
-    trials = run_epsilon_sensitivity(config, cases[0])
-
-    assert all(
-        trial.alpha == expected
-        for trial in trials
-    )
-
-
-# Kiem thu so sanh he toa do (E14)
-
-
-def test_rotation_preserves_eigenvalues(config):
-
-    diagonal, rotated = build_rotation_cases(config)
-
-    eigenvalues1 = np.linalg.eigvalsh(
-        diagonal.problem.hessian()
-    )
-
-    eigenvalues2 = np.linalg.eigvalsh(
-        rotated.problem.hessian()
-    )
-
-    np.testing.assert_allclose(
-        eigenvalues1,
-        eigenvalues2,
-    )
-
-
-def test_rotation_preserves_initial_loss(config):
-
-    diagonal, rotated = build_rotation_cases(config)
-
-    x0 = diagonal.initial_point(11)
-    y0 = rotated.initial_point(11)
-
-    loss1 = diagonal.problem.loss(x0)
-    loss2 = rotated.problem.loss(y0)
-
-    assert loss1 == pytest.approx(loss2)
-
-
-def test_rotation_transforms_gradient(config):
-
-    diagonal, rotated = build_rotation_cases(config)
-
-    Q = rotated.problem.Q
-
-    x0 = diagonal.initial_point(11)
-    y0 = rotated.initial_point(11)
-
-    grad1 = diagonal.problem.grad(x0)
-    grad2 = rotated.problem.grad(y0)
-
-    np.testing.assert_allclose(
-        grad2,
-        Q @ grad1,
-        atol=1e-10,
-    )
-
-
-def test_rotation_trial_count(config):
-
-    trials = run_rotation_comparison(config)
-
-    expected = (
-        2 * len(config["seeds"]["initialization"])
-    )
-
-    assert len(trials) == expected
 
 
 # Kiem thu ngan sach va doi chung thuat toan (E15)

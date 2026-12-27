@@ -34,6 +34,7 @@ class Trial:
     result: ExperimentResult
     budget_error: float | None = None
     selected: bool = False
+    measurement_mode: str = "timing"
 
 
 def build_cases(
@@ -108,76 +109,6 @@ def build_cases(
     return cases
 
 
-def build_rotation_cases(
-    config: Mapping,
-) -> list[ExperimentCase]:
-    """Tao hai bai toan co cung pho va khac he toa do."""
-
-    cfg = config["problems"]["quadratic"]
-    settings = config["experiments"]["adam_sensitivity"]
-
-    dtype = config["runtime"]["dtype"]
-    data_seed = config["seeds"]["data_generation"]
-
-    if dtype != "float64":
-        raise ValueError("E14 su dung float64.")
-
-    common = {
-        "dim": cfg["dim"],
-        "L": cfg["default_L"],
-        "kappa": settings["quadratic_kappa"],
-        "seed": data_seed,
-        "dtype": dtype,
-    }
-
-    # Tao bai toan xoay truoc de lay ma tran Q
-    rotated = QuadraticProblem(
-        **common,
-        rotation="orthogonal",
-    )
-
-    Q = rotated.Q
-
-    # Chuyen nghiem tu he toa do xoay ve he duong cheo
-    x_star = Q.T @ rotated.reference_solution()
-
-    diagonal = QuadraticProblem(
-        **common,
-        rotation="diagonal",
-        x_star_override=x_star,
-    )
-
-    def diagonal_initial(seed: int) -> Vector:
-        """Sinh diem dau trong he duong cheo."""
-
-        return diagonal.sample_initial_point(
-            seed,
-            dominant_mode_weight=cfg[
-                "dominant_mode_init_weight"
-            ],
-        )
-
-    def rotated_initial(seed: int) -> Vector:
-        """Xoay diem dau sang he toa do moi."""
-
-        return Q @ diagonal_initial(seed)
-
-    return [
-        ExperimentCase(
-            family="P1",
-            problem=diagonal,
-            size=f"d={diagonal.dim}",
-            initial_point=diagonal_initial,
-        ),
-        ExperimentCase(
-            family="P1",
-            problem=rotated,
-            size=f"d={rotated.dim}",
-            initial_point=rotated_initial,
-        ),
-    ]
-
-
 def run_trial(
     config: Mapping,
     case: ExperimentCase,
@@ -188,8 +119,19 @@ def run_trial(
     seed: int,
     alpha: float,
     epsilon: float | None = None,
+    *,
+    measurement_mode: str = "timing",
 ) -> Trial:
-    """Thuc hien mot luot thuc nghiem."""
+    """Thuc hien mot luot thuc nghiem theo che do do."""
+
+    if measurement_mode not in (
+        "phase_scan",
+        "timing",
+        "benchmark",
+    ):
+        raise ValueError(
+            "Che do do khong hop le."
+        )
 
     owner_key = config["optimizers"][method]["owner_key"]
 
@@ -199,14 +141,38 @@ def run_trial(
         f"a{alpha:g}_e{epsilon}_s{seed}"
     )
 
+    # Sao chep cau hinh runtime
+
+    run_config = {
+        **config,
+        "runtime": {
+            **config["runtime"],
+        },
+    }
+
+    # Quet trang thai va sai so
+
+    if measurement_mode == "phase_scan":
+
+        run_config["runtime"]["warmup_runs"] = 0
+
+        run_config["runtime"]["timing_repeats"] = 1
+
+    # Chi do bo nho trong benchmark
+
+    measure_memory = (
+        measurement_mode == "benchmark"
+    )
+
     result = run_experiment(
         problem=case.problem,
         optimizer=optimizer,
         x0=x0.copy(),
-        config=config,
+        config=run_config,
         seed=seed,
         owner_key=owner_key,
         run_id=run_id,
+        measure_memory=measure_memory,
     )
 
     return Trial(
@@ -217,4 +183,5 @@ def run_trial(
         alpha=alpha,
         epsilon=epsilon,
         result=result,
+        measurement_mode=measurement_mode,
     )

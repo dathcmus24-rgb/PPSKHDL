@@ -129,7 +129,10 @@ def standardize_trial(
 
     protocol = ""
     stage = ""
-    mode = "full_runner"
+    mode = (
+        row.get("measurement_mode")
+        or notes.get("mode", "full_runner")
+    )
 
     beta = row.get("beta", "")
     epsilon = row.get("epsilon", "")

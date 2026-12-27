@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 
@@ -13,11 +14,7 @@ from ..problems.logistic import logistic_from_config
 
 from .adam_common import ExperimentCase, build_cases
 
-from .adam_sensitivity import (
-    run_learning_rate_sensitivity,
-    run_epsilon_sensitivity,
-    run_rotation_comparison,
-)
+from .adam_sensitivity import run_learning_rate_sensitivity
 
 from .adam_comparison import run_optimizer_comparison
 
@@ -142,6 +139,7 @@ def precision_to_main_rows(
             "experiment": "precision",
             "family": row["family"],
             "dtype": row["dtype"],
+            "mode": row["measurement_mode"],
             "alpha": row["alpha"],
             "relative_tolerance": row["relative_tolerance"],
             "absolute_tolerance": row["absolute_tolerance"],
@@ -188,26 +186,21 @@ def run_tv4_pipeline(
 
     # Thuc nghiem do nhay Adam
 
-    print(
-        "Adam: learning rate, epsilon, rotation",
-        flush=True,
-    )
+    start = perf_counter()
 
     learning_rate = run_learning_rate_sensitivity(
         config,
         cases,
     )
 
-    epsilon = run_epsilon_sensitivity(
-        config,
-        cases[0],
+    print(
+        f"E12 completed: {perf_counter() - start:.2f} s",
+        flush=True,
     )
-
-    rotation = run_rotation_comparison(config)
 
     # Doi chung cac thuat toan
 
-    print("Adam: optimizer comparison", flush=True)
+    start = perf_counter()
 
     evaluation, tuning = run_optimizer_comparison(
         config,
@@ -215,10 +208,13 @@ def run_tv4_pipeline(
         factories,
     )
 
+    print(
+        f"E15 completed: {perf_counter() - start:.2f} s",
+        flush=True,
+    )
+
     trials = [
         *learning_rate,
-        *epsilon,
-        *rotation,
         *evaluation,
     ]
 
@@ -252,8 +248,15 @@ def run_tv4_pipeline(
 
     print("Precision", flush=True)
 
+    start = perf_counter()
+
     precision = add_iteration_cost(
         run_precision_comparison(config)
+    )
+
+    print(
+        f"Precision completed: {perf_counter() - start:.2f} s",
+        flush=True,
     )
 
     write_precision_csv(
@@ -313,7 +316,7 @@ def run_tv4_pipeline(
 
     write_precision_csv(
         coverage,
-        out / "ci_coverage.csv",
+        out / "coverage_simulation.csv",
     )
 
     # Chuan bi du lieu cho bang ket qua chung
@@ -329,8 +332,6 @@ def run_tv4_pipeline(
 
         "counts": {
             "learning_rate": len(learning_rate),
-            "epsilon": len(epsilon),
-            "rotation": len(rotation),
             "evaluation": len(evaluation),
             "tuning": len(tuning),
             "precision": len(precision),

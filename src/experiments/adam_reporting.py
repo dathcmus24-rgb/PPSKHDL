@@ -22,6 +22,7 @@ def trial_to_detail(
 
     return {
         "experiment": trial.experiment,
+        "measurement_mode": trial.measurement_mode,
         "family": trial.case.family,
         "problem": problem.name,
         "method": trial.method,
@@ -108,6 +109,7 @@ def trials_to_main_rows(
             "family": trial.case.family,
             "dtype": config["runtime"]["dtype"],
             "alpha": trial.alpha,
+            "mode": trial.measurement_mode,
         }
 
         if trial.epsilon is not None:

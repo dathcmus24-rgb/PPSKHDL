@@ -5,7 +5,7 @@ import sys
 
 from copy import deepcopy
 from pathlib import Path
-from shutil import copytree, copy2
+from shutil import copytree
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
@@ -346,11 +346,6 @@ def main() -> None:
 
             print(
                 f"Confidence rows: {summary_count}"
-            )
-
-            copy2(
-                stage / "ci_coverage.csv",
-                stage / "coverage_simulation.csv",
             )
 
         # Xuat ket qua sau khi kiem tra thanh cong

@@ -68,6 +68,10 @@ def run_precision_comparison(
         active_config = deepcopy(config)
 
         active_config["runtime"]["dtype"] = dtype
+        
+        active_config["runtime"]["warmup_runs"] = 0
+
+        active_config["runtime"]["timing_repeats"] = 1
 
         active_cases = case_builder(active_config)
 
@@ -156,6 +160,7 @@ def run_precision_comparison(
                         seed=seed,
                         owner_key=adam_cfg["owner_key"],
                         run_id=run_id,
+                        measure_memory=False,
                     )
 
                     total_error = None
@@ -198,6 +203,7 @@ def run_precision_comparison(
                         "optimizer": optimizer.name,
                         "size": active_case.size,
                         "dtype": dtype,
+                        "measurement_mode": "phase_scan",
                         "seed": seed,
                         "alpha": alpha,
                         "absolute_tolerance": settings[
