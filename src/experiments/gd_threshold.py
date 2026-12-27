@@ -250,6 +250,12 @@ def run_gd_threshold(config):
         # |alpha * L - 2| <= band, ke ca sai so lam tron o hai dau mut.
         return abs(ratio - 2) <= band + 4 * np.finfo(float).eps
 
+    # E1/E2 chi dung trang thai va lich su de tim nguong, khong do thoi gian/bo nho.
+    scan_config = {
+        **config,
+        "runtime": {**config["runtime"], "warmup_runs": 0, "timing_repeats": 1},
+    }
+
     rows, common, groups, curves, speeds = [], [], [], {}, {}
     for code, study, prob in cac_cau_hinh(config):
         L = prob.lipschitz_constant()
@@ -281,13 +287,15 @@ def run_gd_threshold(config):
                 gd = GradientDescent(alpha)
                 uid = f"{study}_{prob.name}_s{seed}_aL{ratio}"
                 result = run_experiment(
-                    prob, gd, x0.copy(), config, seed=seed, owner_key=cfg["owner_key"],
+                    prob, gd, x0.copy(), scan_config, seed=seed, owner_key=cfg["owner_key"],
                     run_id=uid, boundary=sat_bien(ratio) or sat_bien(alpha * local),
+                    measure_memory=False,
                 )
                 common.append(result_to_row(
                     result, optimizer_name=gd.name, problem_name=prob.name,
                     size=str(prob.dim), extra_notes={
-                        "experiment": study, "alpha_L": ratio, "alpha": alpha,
+                        "experiment": study, "mode": "phase_scan",
+                        "alpha_L": ratio, "alpha": alpha,
                         "L": L, "L_local": local, "kappa": kappa,
                         "gradient_norm": result.gradient_norm,
                         "function_calls": result.function_calls,
