@@ -51,11 +51,6 @@ def preview_config(config: dict) -> dict:
         0.01,
     ]
 
-    cfg["optimizers"]["adam"]["epsilon_grid"] = [
-        1e-8,
-        1e-4,
-    ]
-
     exp["adam_comparison"]["alpha_L_grid"] = [
         0.1,
         0.5,

@@ -220,8 +220,6 @@ def summarize_trial_rows(
     *,
     experiments: Sequence[str] = (
         "E12",
-        "E13",
-        "E14",
         "E15",
     ),
     extra_group_columns: Sequence[str] = (),
