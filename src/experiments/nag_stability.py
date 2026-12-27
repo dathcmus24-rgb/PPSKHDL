@@ -1,20 +1,8 @@
-"""E8–E9 của TV3. Chạy từ gốc bằng python -m src.experiments.nag_stability."""
+"""Thực nghiệm E8–E11 của TV3. Chương trình gọi truyền thư mục đầu ra."""
 
 from collections import defaultdict
 from pathlib import Path
 from time import perf_counter
-
-from ..runtime import configure_blas, load_config
-
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--config", default="config.yaml")
-    parser.add_argument("--benchmark", action="store_true", help="Đo thêm chi phí bằng mô-đun TV2")
-    args = parser.parse_args()
-    settings = load_config(args.config)
-    configure_blas(settings)
 
 import numpy as np
 from matplotlib.figure import Figure
@@ -455,14 +443,3 @@ def run_all_nag_experiments(config, output_dir):
     run_counterexamples(config, out, comparison, main_rows)
     write_results_csv(main_rows, out / "nag_runs.csv")
     return {"ket_qua_rows": main_rows, "elapsed_time": perf_counter() - started}
-
-
-if __name__ == "__main__":
-    output = run_all_nag_experiments(settings, settings["paths"]["results_dir"])
-    print(f"E8–E11: {output['elapsed_time']:.2f} s")
-    if args.benchmark:
-        from .complexity import run_all_complexity_experiments
-
-        directory = Path(settings["paths"]["results_dir"])
-        benchmark = run_all_complexity_experiments(settings, directory)
-        write_results_csv(benchmark["ket_qua_rows"], directory / "complexity_runs.csv")
