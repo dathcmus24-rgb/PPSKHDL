@@ -277,7 +277,7 @@ def run_e9(config, main_rows, history):
     return rows
 
 
-def plot_stability(rows, thresholds, path):
+def plot_stability(rows, thresholds, path, stopping):
     """Màu trái cho xu hướng sau kiểm tra, bên phải dùng đúng ngân sách ban đầu."""
     from matplotlib.colors import BoundaryNorm, ListedColormap
     from matplotlib.patches import Patch
@@ -294,11 +294,15 @@ def plot_stability(rows, thresholds, path):
     for row in rows:
         if row["method"] == "nesterov":
             groups[row["case"]].append(row)
-    fig = Figure(figsize=(13, 3.4 * len(groups) + 1))
+    fig = Figure(figsize=(15, 3.7 * len(groups) + 2))
     axes = fig.subplots(len(groups), 2, squeeze=False)
-    fig.subplots_adjust(top=0.95, bottom=0.035, hspace=0.48, wspace=0.22)
+    fig.subplots_adjust(top=0.925, bottom=0.035, left=0.06, right=0.99, hspace=0.54, wspace=0.16)
     fig.legend(handles=[Patch(color=color, label=label) for label, color in labels.values()],
-               loc="upper center", ncol=len(labels), frameon=False)
+               loc="upper center", ncol=len(labels), frameon=False, fontsize=12)
+    fig.text(0.5, 0.969, "Đen: khoảng biên đo được  ·  Xanh: biên SPD (P1, P2) hoặc mốc tuyến tính hóa cục bộ (P3)",
+             ha="center", fontsize=12)
+    fig.text(0.5, 0.953, "P3: nét đứt trắng là mốc theo L toàn cục, dấu + là điểm đo. Chưa xác định đủ hai đầu khoảng biên.",
+             ha="center", fontsize=11)
     for pair, (case, data) in zip(axes, groups.items()):
         xs = sorted({r["alpha_L"] for r in data})
         ys = sorted({r["beta"] for r in data})
@@ -328,7 +332,7 @@ def plot_stability(rows, thresholds, path):
         for item in thresholds:
             if item["case"] == case and item["rule"] == "majority" and item["resolved"]:
                 left.plot([item["alpha_L_minus"], item["alpha_L_plus"]],
-                          [item["beta"]] * 2, "k|-", lw=2)
+                          [item["beta"]] * 2, "k|-", lw=2, clip_on=False, zorder=3)
         b = np.linspace(min(ys), max(ys), 150)
         marker = nesterov_stability_boundary_alpha_L(b)
         if case.startswith("P3_"):
@@ -336,34 +340,62 @@ def plot_stability(rows, thresholds, path):
             marker *= data[0]["L"] / data[0]["L_local"]
         left.plot(marker, b, color="#2344dd", lw=2,
                   label="Cục bộ" if case.startswith("P3_") else "Biên SPD")
-        left.legend(loc="lower left", fontsize=8)
-        left.set_title(f"{case} · Xu hướng đa số và khoảng đo (đen)")
-        right.set_title(f"{case} · Đạt dung sai trong ngân sách ban đầu")
+        logistic = case.startswith("P3_")
+        left.set_title(f"{case} · Xu hướng đa số ở lượt cuối")
+        right.set_title(f"{case} · Đạt dung sai trong {stopping['max_iterations']} vòng")
         for ax in pair:
-            ax.set(xlabel="αL", ylabel="β")
-            ax.set_xlim(min(xs), max(xs))
+            ax.set(xlabel=r"$α L_{global}$" if logistic else "αL", ylabel="β")
+            # Giữ cả ô đầu và cuối trên trục bước học, giới hạn β trong miền đo.
+            ax.set_ylim(0, min(np.nextafter(1., 0.), max(ys) + (ys[-1] - ys[-2]) / 2))
+            ax.set_yticks(ys, [f"{v:g}" for v in ys], fontsize=8.5)
+            if logistic:
+                # So le nhãn ở các cụm bước học sát nhau, giữ nguyên tọa độ.
+                ax.set_xticks(xs, [f"{v:g}" for v in xs], fontsize=9)
+                lower = False
+                for i, x in enumerate(xs):
+                    lower = bool(i and x - xs[i-1] < 0.05 * np.ptp(xs) and not lower)
+                    if lower:
+                        ax.xaxis.get_major_ticks()[i].set_pad(16)
+                        ticks = ax.get_xticklabels()
+                        ticks[i-1].set_ha("right")
+                        if i+1 < len(xs) and xs[i+1] - x < 0.05 * np.ptp(xs):
+                            ticks[i+1].set_ha("left")
+                ax.scatter(*np.meshgrid(xs, ys), marker="+", s=35, color="black",
+                           linewidths=2.5, clip_on=False, zorder=4)
+                ax.scatter(*np.meshgrid(xs, ys), marker="+", s=25, color="white",
+                           linewidths=1, clip_on=False, zorder=5)
     fig.savefig(path, dpi=150)
 
 
-def plot_checks(rows, path):
+def plot_checks(rows, path, stopping):
     """So sánh độ dốc đo được ở cùng β trên hai mức κ."""
-    fig = Figure(figsize=(11, 4.6), layout="constrained")
+    fig = Figure(figsize=(12, 5.4), layout="constrained")
     axes = fig.subplots(1, 2, squeeze=False)[0]
     for method, ax in zip(("gd", "heavy_ball"), axes):
         data = [r for r in rows if r["method"] == method and not r.get("superseded_by")]
-        for case in sorted({r["case"] for r in data}):
+        for i, case in enumerate(sorted({r["case"] for r in data})):
             points = defaultdict(list)
             for row in data:
                 if row["case"] == case and row["slope"] is not None:
                     points[row["alpha_L"]].append(row["slope"])
             xs = sorted(points)
-            ax.plot(xs, [np.median(points[x]) for x in xs], "o-", label=case)
-        ax.axhline(0, color="gray", lw=1)
-        ax.ticklabel_format(axis="x", useOffset=False)
-        ax.set(xlabel="αL", ylabel="Độ dốc log sai số", title=LABELS[method])
-        ax.legend()
+            ax.plot(xs, [np.median(points[x]) for x in xs],
+                    "x--" if i else "o-", ms=8 if i else 14, mfc="none", mew=2,
+                    label=f"κ = {case.split('_k')[-1]}")
+        ax.axhline(0, color="gray", lw=1, zorder=0)
+        ticks = sorted({r["alpha_L"] for r in data})
+        ax.set_xticks(ticks, [f"{x:.3f}" for x in ticks])
+        title = LABELS[method]
+        if method == "heavy_ball":
+            title += f" · β = {data[0]['beta']:g}"
+        ax.set(xlabel="αL", ylabel="Độ dốc ln(Eₖ) mỗi vòng", title=title)
+        ax.margins(x=0.12, y=0.11)
+        ax.legend(loc="upper left")
         ax.grid(alpha=0.2)
-    fig.suptitle("Kiểm tra sát biên · Trung vị độ dốc ở cửa sổ cuối")
+    n = len({r["seed"] for r in data})
+    fig.suptitle(f"Sát biên · Trung vị độ dốc trên {stopping['regression_window']} điểm cuối · {n} seed mỗi cấu hình")
+    fig.supxlabel(f"Ngân sách {stopping['max_iterations']} vòng, mở rộng tới {stopping['boundary_max_iterations']} khi cần"
+                  "  ·  Hai mức κ cho độ dốc gần trùng nhau", fontsize=10)
     fig.savefig(path, dpi=150)
 
 
@@ -372,7 +404,7 @@ def plot_comparison(rows, history, budget, path):
     for point in history:
         by_run[point["run_id"]].append(point)
     cases = sorted({r["case"] for r in rows})
-    fig = Figure(figsize=(12, 6 * len(cases)), layout="constrained")
+    fig = Figure(figsize=(14, 7 * len(cases)), layout="constrained")
     axes = fig.subplots(2 * len(cases), 2, squeeze=False)
     for index, case in enumerate(cases):
         for offset, protocol in enumerate(("shared", "tuned")):
@@ -380,20 +412,23 @@ def plot_comparison(rows, history, budget, path):
             for method, color in zip(METHODS, ("#087d73", "#c45d12", "#523cb2")):
                 group = [r for r in rows if r["case"] == case and
                          r["protocol"] == protocol and r["method"] == method]
+                name = f"{LABELS[method]} · αL={group[0]['alpha_L']:g}"
+                if method != "gd":
+                    name += f" · β={group[0]['beta']:g}"
                 for number, row in enumerate(group):
                     points = by_run[row["run_id"]]
                     for ax, key in [(left, "iteration"), (right, "elapsed_ms")]:
                         ax.step([p[key] for p in points], [p["error"] for p in points],
-                                where="post", color=color, alpha=0.6, lw=1.2,
-                                label=LABELS[method] if number == 0 else None)
+                                where="post", color=color, alpha=0.55, lw=1.1,
+                                label=name if number == 0 else None)
             right.axvline(budget, ls="--", color="black", label=f"{budget:g} ms")
             title = "Cùng bước" if protocol == "shared" else "Chọn bước riêng"
             for ax, label in [(left, "Số vòng"), (right, "Thời gian (ms)")]:
                 ax.set(xlabel=label, ylabel="Sai số chuẩn hóa", yscale="log",
-                       title=f"{case} · {title}")
+                       title=f"κ = {group[0]['kappa']:g} · {title}")
                 ax.grid(alpha=0.2)
-                ax.legend(fontsize=8)
-    fig.suptitle("E9 · Mỗi đường biểu diễn một điểm khởi tạo")
+                ax.legend(fontsize=9, loc="upper right")
+    fig.suptitle(f"E9 · {len(group)} khởi tạo mỗi phương pháp · Mỗi đường dừng ở vòng cuối đã ghi")
     fig.savefig(path, dpi=150)
 
 
@@ -409,8 +444,8 @@ def run_all_nag_experiments(config, output_dir):
     rows, thresholds = run_e8(config, main_rows)
     save_rows(rows, out / "nag_stability.csv")
     save_rows(thresholds, out / "nag_thresholds.csv")
-    plot_checks(rows, figures / "nag_boundary_checks.png")
-    plot_stability(rows, thresholds, figures / "nag_stability.png")
+    plot_checks(rows, figures / "nag_boundary_checks.png", config["stopping"])
+    plot_stability(rows, thresholds, figures / "nag_stability.png", config["stopping"])
     history = []
     comparison = run_e9(config, main_rows, history)
     save_rows(history, out / "nag_history.csv")

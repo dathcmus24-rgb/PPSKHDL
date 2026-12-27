@@ -20,15 +20,51 @@ def decision(rows, condition):
         name = LABELS[method]
         text = f"{name} {len(ok)}/{len(group)}"
         if ok:
-            seconds = median(r["elapsed_time"] for r in ok)
-            scores.append((-len(ok), seconds, name))
-            steps = median(r["iterations"] for r in ok)
-            text += f", {steps:g} vòng, {1000*seconds:.4g} ms"
+            times = [r["elapsed_time"] for r in ok]
+            steps = [r["iterations"] for r in ok]
+            scores.append((-len(ok), median(times), name))
+            text += (f", {median(steps):g} [{min(steps)}–{max(steps)}] vòng"
+                     f", {1000*median(times):.4g} "
+                     f"[{1000*min(times):.4g}–{1000*max(times):.4g}] ms")
+        failed = [r["iterations"] for r in group if r["status"] == "diverged"]
+        if failed:
+            text += (f", phân kỳ {len(failed)}/{len(group)} ở vòng "
+                     f"{median(failed):g} [{min(failed)}–{max(failed)}]")
         evidence.append(text)
     return dict(
         condition=condition, choice=min(scores)[2] if scores else "Chưa đạt",
-        evidence=" | ".join(evidence), run_id="|".join(r["run_id"] for r in rows),
+        evidence="Trung vị [min–max] · " + " | ".join(evidence), run_id="|".join(r["run_id"] for r in rows),
     )
+
+
+def plot_counterexample(rows, history, params, path):
+    """Vẽ khởi tạo cố định, ghi cả điểm dừng ngoài khung minh họa."""
+    fig = Figure(figsize=(10, 5.6), layout="constrained")
+    ax = fig.subplots()
+    limit = params["steps"]
+    states = {"converged": "hội tụ", "diverged": "phân kỳ",
+              "unresolved": "chưa phân giải", "contracting": "đang co",
+              "oscillating": "dao động", "numerical_failure": "lỗi số"}
+    for row in rows:
+        if row["protocol"] != "fixed":
+            continue
+        points = [p for p in history if p["run_id"] == row["run_id"]
+                  and p["iteration"] <= limit]
+        end = row["iterations"]
+        state = states.get(row["status"], row["status"])
+        label = f"{LABELS[row['method']]} · {state} ở vòng {end}"
+        if end > limit:
+            label += " (ngoài khung)"
+        ax.semilogy([p["iteration"] for p in points], [p["error"] for p in points],
+                    label=label, marker="o", markevery=[-1] if end <= limit else [])
+    start = ", ".join(f"{x:g}" for x in params["x0"])
+    fig.suptitle(f"E10 · Khởi tạo cố định x₀ = ({start})")
+    ax.set(title=f"α = {params['alpha']:g}  ·  L = {max(params['eigenvalues']):g}"
+                 f"  ·  β = {params['beta']:g} cho Heavy-ball và NAG",
+           xlabel="Vòng lặp", ylabel="Sai số nghiệm chuẩn hóa", xlim=(0, limit))
+    ax.grid(alpha=0.25)
+    ax.legend(loc="upper right")
+    fig.savefig(path, dpi=160)
 
 
 def run_counterexamples(config, out, comparison, main_rows):
@@ -40,8 +76,6 @@ def run_counterexamples(config, out, comparison, main_rows):
     )
     ratio = params["alpha"] * problem.lipschitz_constant()
     rows, history = [], []
-    fig = Figure(figsize=(8, 4.5), layout="constrained")
-    ax = fig.subplots()
     # Điểm cố định là đối chứng riêng. Các seed còn lại dùng khởi tạo của TV2.
     for method in METHODS:
         row, result = trial(
@@ -50,9 +84,6 @@ def run_counterexamples(config, out, comparison, main_rows):
             beta=params["beta"], x0=np.asarray(params["x0"]),
         )
         rows.append(row)
-        records = result.history[:params["steps"] + 1]
-        ax.semilogy([r.iteration for r in records], [r.solution_error for r in records],
-                    label=f"{LABELS[method]} ({result.status})")
         for rec in result.history:
             history.append(dict(run_id=result.run_id, iteration=rec.iteration,
                                 error=rec.solution_error, gradient_norm=rec.gradient_norm))
@@ -60,11 +91,7 @@ def run_counterexamples(config, out, comparison, main_rows):
             row, _ = trial(config, problem, "P1_diag", "E10", "random", method,
                            ratio, seed, main_rows, beta=params["beta"])
             rows.append(row)
-    ax.set(title="E10  ·  Cùng bước học, khác điểm tính gradient",
-           xlabel="Vòng lặp", ylabel="Chuẩn sai số nghiệm")
-    ax.grid(alpha=0.25)
-    ax.legend()
-    fig.savefig(out / "figures" / "counterexample.png", dpi=160)
+    plot_counterexample(rows, history, params, out / "figures" / "counterexample.png")
     save_rows(history, out / "counterexample_history.csv")
 
     plan = config["experiments"]["tv3"]
