@@ -6,7 +6,7 @@
 
 - **Mã đề tài:** `B3` — Ngưỡng phân kỳ của bước học
 - **Mã nhóm:** `Nhom10`
-- **Ngày khóa dự đoán:** `[Điền ngày/tháng/2026 trước khi chạy thực nghiệm]`
+- **Ngày khóa dự đoán:** `[26/12/2026 trước khi chạy thực nghiệm]`
 
 ---
 
